@@ -2,6 +2,104 @@
 openapi: 3.1.0
 info:
   title: Media343
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate a user and return an opaque session token in the response
+        body.
+      description: Authenticate a user and return an opaque session token in the response
+        body.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: '{ token, user: { id, email } }'
+  /auth/logout:
+    post:
+      summary: Revoke the current session token.
+      description: Revoke the current session token.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: empty body
+      responses:
+        '200':
+          description: '{ success: true }'
+      security:
+      - bearerAuth: []
+  /me:
+    get:
+      summary: Return the authenticated user's profile.
+      description: Return the authenticated user's profile.
+      operationId: get_me
+      parameters: []
+      responses:
+        '200':
+          description: '{ id, email, is_active }'
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    users:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        password_hash:
+          type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - password_hash
+      - is_active
+      - created_at
+    sessions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - user_id
+      - token
+      - expires_at
+      - created_at

@@ -7,7 +7,11 @@ Pushes to `main` run `.github/workflows/deploy.yml`, which builds the API image 
 <!-- sdlc:auto:end how-it-deploys -->
 
 <!-- sdlc:auto:start environments -->
-_No environments recorded._
+| Name | Service | Runtime | Scaling | Environment |
+|---|---|---|---|---|
+| Frontend Host | Static SPA hosting | Static files | CDN-backed static | dev |
+| API Service | FastAPI container | Python/Uvicorn | Horizontal | dev |
+| Database | PostgreSQL | Managed PostgreSQL | Vertical with read replicas optional | dev |
 <!-- sdlc:auto:end environments -->
 
 <!-- sdlc:auto:start live -->
@@ -15,5 +19,12 @@ _Not deployed yet._
 <!-- sdlc:auto:end live -->
 
 <!-- sdlc:auto:start topology -->
-_No deployment topology recorded._
+```mermaid
+graph LR
+  n_Frontend_Host["Frontend Host<br/>Static SPA hosting"]
+  n_API_Service["API Service<br/>FastAPI container"]
+  n_Database["Database<br/>PostgreSQL"]
+  n_Frontend_Host -->|"HTTPS"| n_API_Service
+  n_API_Service -->|"TCP/TLS"| n_Database
+```
 <!-- sdlc:auto:end topology -->
