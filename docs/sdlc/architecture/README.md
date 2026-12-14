@@ -7,60 +7,61 @@
 
 ### ARCH-001 · approved · source: architecture:summary
 
-Approved architecture (v1) describes a generic reference MVP design (React SPA + FastAPI + PostgreSQL + AWS) rather than one tailored to the full approved requirements.
+A generic baseline MVP design (React SPA, FastAPI backend, PostgreSQL database, AWS deployment) that the architecture input itself flags as produced without access to the approved requirements.
 
-The architecture input itself states: "Because the original requirements were not available in this turn, this is a baseline MVP design that should be regenerated against the approved requirements for accuracy." Conflict to note: the approved requirements describe a full social app (posts, follows, likes, comments, reposts, hashtags, notifications, blocking, reporting, admin moderation) and approved services (S3, SendGrid, Meilisearch, Redis cache/queue), none of which appear in this architecture's components, entities or endpoints. This entry documents the architecture exactly as given; it has not been reconciled with the requirements and planning inputs.
+Architecture summary states: "A generic web application using the reference stack (React SPA, FastAPI backend, PostgreSQL database, AWS deployment). The frontend and API are served from separate origins; authentication uses server-side sessions with an opaque bearer token returned in the login body and revoked on sign-out. Because the original requirements were not available in this turn, this is a baseline MVP design that should be regenerated against the approved requirements for accuracy." Note: the approved requirements describe many more domains (posts, hashtags, follows, feeds, likes, comments, reposts, notifications, blocking, reporting, admin moderation) and services (S3, SendGrid, Meilisearch, Redis) that this baseline architecture does not model; it should be regenerated for full coverage.
 
 ### ARCH-002 · approved · source: architecture:components
 
-Three components defined: a React SPA frontend, a FastAPI backend, and a PostgreSQL database.
+Three components: React SPA frontend, FastAPI backend, PostgreSQL database.
 
-- web_frontend: Web Frontend (React) - renders UI, stores opaque session token, sends Authorization: Bearer on every call.
-- api_backend: API Backend (FastAPI) - serves REST endpoints, enforces authn/authz, encapsulates business logic.
-- database: Relational Database (PostgreSQL) - stores application entities, sessions, and audit records with transactional integrity.
-Note: no components are defined for S3 file storage, SendGrid email, Meilisearch search, or Redis cache/queue despite these being approved services in requirements.
+- Web Frontend (React): single-page app that renders the UI, stores the opaque session token, and sends Authorization: Bearer on every API call.
+- API Backend (FastAPI): serves REST endpoints, enforces authentication and authorization, encapsulates business logic.
+- Relational Database (PostgreSQL): stores application entities, sessions, and audit records with transactional integrity.
 
-### ARCH-003 · approved · source: architecture:critical_paths
+### ARCH-003 · approved · source: architecture:critical_paths:Authentication
 
-Authentication flow: server-side session created on login, opaque token returned in response body, sent as a bearer token on subsequent requests, and revoked on sign-out.
+Baseline authentication flow: credential sign-in creates a server-side session and returns an opaque bearer token; sign-out revokes it.
 
-User signs in with credentials; server creates a server-side session and returns an opaque token in the response body; frontend stores it and sends it as a bearer token; sign-out revokes the session. This is the only critical path documented; it does not yet cover session idle-expiry behavior (NFR-002) or ban/suspension session termination.
+User signs in with credentials; the server creates a server-side session and returns an opaque token in the response body. The frontend stores it and sends it as a bearer token on subsequent requests. Sign-out revokes the session. Note: this baseline path does not explicitly describe the generic sign-in failure message (NFR-003) or idle-session-expiry behavior (NFR-002) required by requirements; these should be confirmed when architecture is regenerated.
+
+**Related:** NFR-002, NFR-003
 
 ### ARCH-004 · approved · source: architecture:entities
 
-Only two data entities are defined: users and sessions.
+Only two entities are modeled: users and sessions. No entities yet for posts, follows, likes, comments, reposts, hashtags, notifications, blocks, or reports.
 
-- users: id, email, password_hash, is_active, created_at
-- sessions: id, user_id, token, expires_at, revoked_at, created_at
-Gap to note: the approved requirements and planning epics/stories imply additional entities not yet modeled here -- posts, images, hashtags, follows, likes, comments/replies, reposts, notifications, blocks, and reports/moderation actions.
+- users: id, email, password_hash, is_active, created_at.
+- sessions: id, user_id, token, expires_at, revoked_at, created_at.
+Gap: the approved requirements describe profiles, posts, hashtags, follows, feeds, likes, threaded comments, reposts, notifications, blocks and reports, none of which have entities in this baseline design.
 
 ### ARCH-005 · approved · source: architecture:endpoints
 
-Only three REST endpoints are documented: login, logout, and get-current-user.
+Only authentication/profile endpoints are defined; no endpoints yet for posts, feeds, interactions, notifications, or moderation.
 
 - POST /auth/login - authenticate a user and return an opaque session token in the response body.
 - POST /auth/logout - revoke the current session token.
 - GET /me - return the authenticated user's profile.
-Gap to note: no endpoints are documented yet for registration, email verification, profile editing, posts, hashtags, follows, feeds, search, likes, comments, reposts, notifications, blocking, reporting, or admin moderation, all of which are in the approved requirements and planning scope.
+Gap: endpoints for registration/verification, profile editing, posting, feeds, search, likes, comments, reposts, notifications, blocking, reporting and admin moderation are not yet specified.
 
 ### ARCH-006 · approved · source: architecture:deployment_nodes
 
-Three deployment nodes: static SPA hosting for the frontend, a containerized FastAPI/Uvicorn API service, and a managed PostgreSQL database.
+Three deployment nodes: static frontend host, FastAPI API service, managed PostgreSQL.
 
-- Frontend Host: Static SPA hosting, static files.
+- Frontend Host: static SPA hosting, static files.
 - API Service: FastAPI container, Python/Uvicorn.
-- Database: PostgreSQL, managed PostgreSQL.
-No nodes are documented for Redis, Meilisearch, S3, or SendGrid despite these being approved services.
+- Database: PostgreSQL, Managed PostgreSQL.
+No deployment nodes are yet described for S3, SendGrid, Meilisearch, or Redis (cache/queue) despite these being approved requirements services.
 
 ### ARCH-007 · approved · source: architecture:technology_decisions
 
-Technology decisions match the approved stack (React, FastAPI, PostgreSQL, AWS) with alternatives considered, but do not yet address the approved runtime services.
+Technology decisions align with the requirements-approved stack (React, FastAPI, PostgreSQL, AWS), each chosen over named alternatives.
 
-- Frontend: React (alternatives: Vue, Svelte) - reference SPA, manages bearer token client-side.
-- Backend: FastAPI (alternatives: Django REST Framework, Flask) - async API framework with Pydantic validation and automatic OpenAPI.
-- Database: PostgreSQL (alternatives: MySQL, SQLite) - transactional guarantees, JSON/full-text support.
-- Cloud: AWS (alternatives: GCP, Azure) - hosts SPA, API, and managed database.
-These choices are consistent with the requirements' approved stack decisions, but the architecture has not yet recorded decisions for S3, SendGrid, Meilisearch, or Redis.
+- Frontend: React (alternatives considered: Vue, Svelte) - reference SPA framework serving the UI from its own origin, managing the bearer token in client storage.
+- Backend: FastAPI (alternatives: Django REST Framework, Flask) - reference async Python API framework with Pydantic validation and automatic OpenAPI.
+- Database: PostgreSQL (alternatives: MySQL, SQLite) - reference relational store with strong transactional guarantees and JSON/full-text support.
+- Cloud: AWS (alternatives: GCP, Azure) - reference cloud for hosting the SPA, API, and managed database.
+This matches the stack approved in requirements (REQ-TECH-STACK); the requirements additionally approve S3, SendGrid, Meilisearch and Redis services not yet reflected in this architecture's components or deployment nodes.
 <!-- sdlc:auto:end narrative -->
 
 <!-- sdlc:auto:start building-blocks -->
