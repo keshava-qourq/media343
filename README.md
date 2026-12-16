@@ -29,3 +29,11 @@ pytest            # on PostgreSQL: see TESTING.md
 ruff check .
 ruff format .
 ```
+
+### Sessions (US-004)
+
+Sign-in (`POST /auth/login`) issues an opaque bearer token backed by a row in the
+`sessions` table; sign-out (`POST /auth/logout`) revokes it. A session that sits idle
+longer than `SESSION_IDLE_MINUTES` (see `.env.example`, default 30) stops working and
+requires signing in again. Suspending or banning an account (its `status` column) ends
+its active sessions immediately and blocks sign-in while the restriction applies.

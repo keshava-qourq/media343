@@ -1,8 +1,26 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const navigateMock = vi.fn();
+vi.mock("@/lib/navigate", () => ({
+  useNavigate: () => navigateMock,
+}));
+
+const loginMock = vi.fn();
+vi.mock("@/api/client", () => ({
+  api: { POST: (...args: unknown[]) => loginMock(...args) },
+}));
+
 import Screen from "./SignIn";
+
+function submitSignin({ email, password }: { email: string; password: string }) {
+  const emailInput = screen.getByLabelText("Email") as HTMLInputElement;
+  const passwordInput = screen.getByLabelText("Password") as HTMLInputElement;
+  fireEvent.change(emailInput, { target: { value: email } });
+  fireEvent.change(passwordInput, { target: { value: password } });
+  fireEvent.submit(emailInput.closest("form") as HTMLFormElement);
+}
 
 function renderScreen(initialPath = "/sign-in") {
   render(
@@ -36,6 +54,61 @@ function fillAndSubmit({
   const form = emailInput.closest("form") as HTMLFormElement;
   fireEvent.submit(form);
 }
+
+describe("Sign in / Create account: sign in", () => {
+  beforeEach(() => {
+    navigateMock.mockClear();
+    loginMock.mockReset();
+  });
+
+  it("[AC-009] authenticates with the correct email and password and goes to the home feed", async () => {
+    const token = crypto.randomUUID();
+    loginMock.mockResolvedValue({ data: { token }, error: undefined });
+    renderScreen();
+
+    submitSignin({
+      email: `user.${crypto.randomUUID()}@example.com`,
+      password: crypto.randomUUID(),
+    });
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("home"));
+  });
+
+  it("[AC-010] refuses an incorrect email or password with a generic message", async () => {
+    loginMock.mockResolvedValue({
+      data: undefined,
+      error: { detail: "Incorrect email or password." },
+    });
+    renderScreen();
+
+    submitSignin({
+      email: `user.${crypto.randomUUID()}@example.com`,
+      password: crypto.randomUUID(),
+    });
+
+    expect(
+      await screen.findByText("That email and password do not match an account."),
+    ).toBeInTheDocument();
+    // The message never says which field was wrong.
+    expect(screen.queryByText(/email was wrong|password was wrong/i)).not.toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it("[AC-010] refuses sign in with a generic message when the login call itself fails", async () => {
+    loginMock.mockRejectedValue(new Error("network down"));
+    renderScreen();
+
+    submitSignin({
+      email: `user.${crypto.randomUUID()}@example.com`,
+      password: crypto.randomUUID(),
+    });
+
+    expect(
+      await screen.findByText("That email and password do not match an account."),
+    ).toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+});
 
 describe("Sign in / Create account: create-account form", () => {
   beforeEach(() => {

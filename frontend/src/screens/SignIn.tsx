@@ -8,6 +8,8 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 
 const { Check } = Icons;
 
@@ -165,6 +167,11 @@ export default function Screen() {
     </button>
   );
 
+  const genericSigninFailure = () => ({
+    title: "That email and password do not match an account.",
+    body: "Check both and try again. We keep what you typed in the email field.",
+  });
+
   const submitSignin = (e) => {
     e.preventDefault();
     const next = {};
@@ -177,17 +184,21 @@ export default function Screen() {
     setBanner(null);
     if (Object.keys(next).length) return;
     setBusy(true);
-    delay(() => {
-      setBusy(false);
-      if (signin.password.length < 8) {
-        setBanner({
-          title: "That email and password do not match an account.",
-          body: "Check both and try again. We keep what you typed in the email field.",
-        });
-      } else {
+    // Authenticate against the real login endpoint (AC-009, AC-010): the same
+    // generic message covers a wrong email, a wrong password, or the request
+    // itself failing, so no response reveals which field was wrong (NFR-003).
+    api
+      .POST("/auth/login", { body: { email, password: signin.password } })
+      .then(({ data, error }) => {
+        if (error || !data) {
+          setBanner(genericSigninFailure());
+          return;
+        }
+        setSessionToken(data.token);
         navigate("home");
-      }
-    }, 700);
+      })
+      .catch(() => setBanner(genericSigninFailure()))
+      .finally(() => setBusy(false));
   };
 
   const rules = [

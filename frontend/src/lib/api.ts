@@ -46,3 +46,17 @@ export function clearSessionToken(): void {
     // Nothing to clear if storage was never reachable.
   }
 }
+
+// Where the Sign in / Create account screen lives: an expired or revoked session (AC-012,
+// NFR-002) sends the user back here instead of leaving a stale account-only screen up.
+const SIGN_IN_PATH = "/sign-in";
+
+// Called by the API client (src/api/client.ts) whenever a call comes back 401 outside of
+// sign-in itself: the session is gone either way (idle timeout or a revoked token), so the
+// stored token is dropped and the user is sent to sign in again (AC-011, AC-012).
+export function handleSessionExpired(): void {
+  clearSessionToken();
+  if (typeof window === "undefined") return;
+  if (window.location.pathname === SIGN_IN_PATH) return;
+  window.location.assign(SIGN_IN_PATH);
+}

@@ -7,6 +7,8 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
+import { api } from "@/api/client";
+import { clearSessionToken } from "@/lib/api";
 
 const { Button, Input, Textarea, Label, Badge, Avatar, Separator, Tabs, Empty } = UI;
 
@@ -175,6 +177,15 @@ export default function Screen() {
   const [feedState, setFeedState] = React.useState("stale");
   const [tries, setTries] = React.useState(0);
   const [confirmOut, setConfirmOut] = React.useState(false);
+
+  const signOut = () => {
+    // Revoke the session token (AC-011) and clear it locally either way, so a
+    // logout call that fails to reach the server never leaves a stale token
+    // behind to be reused.
+    api.POST("/auth/logout", {}).catch(() => {});
+    clearSessionToken();
+    navigate("sign-in");
+  };
 
   React.useEffect(() => {
     if (feedState !== "loading") return;
@@ -480,7 +491,7 @@ export default function Screen() {
             <Button
               className={ring}
               style={{ backgroundColor: t.fg, color: t.bg, ...ringStyle }}
-              onClick={() => navigate("sign-in")}
+              onClick={signOut}
             >
               Sign out
             </Button>

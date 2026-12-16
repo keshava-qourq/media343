@@ -1,15 +1,21 @@
-"""Sign-in: an email and a password in, a bearer token out.
+"""Sign-in: an email and a password in, an opaque bearer session token out.
 
 Part of the scaffold's test kit, so the seed script, the signed-in test client and the
 smoke check have a real login from the first commit. The frontend and the API are on
 different origins once deployed, so the token travels in the response body and comes back
 as `Authorization: Bearer <token>`, never as a cookie.
 
-JWT_SECRET_KEY signs the tokens. Without it (local runs, tests) a random key is made per
-process, so tokens stop working on restart: fine anywhere except a deployed app, where the
-platform always sets it.
+US-004 turns this into a real session: the token is a random opaque string, never a JWT,
+because a signed-in session must be revocable on sign-out (AC-011) and must expire after
+a period of idle time (AC-012) -- neither is possible with a self-contained, stateless
+token. Only a sha256 hash of the token is stored (app/models.py, `UserSession`), so a
+leaked database cannot be replayed as a session.
+
+SESSION_IDLE_MINUTES configures how long a session may sit idle before it stops working
+(AC-012); see .env.example.
 """
 
+import hashlib
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -17,22 +23,21 @@ from typing import Annotated, Any
 from uuid import uuid4
 
 import bcrypt
-import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api_model import ApiModel
 from app.database import get_db
-from app.models import User
+from app.errors import INVALID_CREDENTIALS, NOT_AUTHENTICATED
+from app.models import STATUS_ACTIVE, User, UserSession
 
 ADMIN_ROLE = "admin"
 USER_ROLE = "user"
-TOKEN_LIFETIME = timedelta(hours=12)
 
-_ALGORITHM = "HS256"
-_SECRET = os.getenv("JWT_SECRET_KEY") or secrets.token_urlsafe(32)
+IDLE_TIMEOUT = timedelta(minutes=int(os.getenv("SESSION_IDLE_MINUTES", "30")))
+
 _bearer = HTTPBearer(auto_error=False)
 # The users table may come from the approved data model, so its key is read, not assumed:
 # an integer key is made by the database, a text key here.
@@ -74,7 +79,9 @@ def find_user(session: Session, email: str) -> User | None:
     return session.scalars(select(User).where(User.email == email)).first()
 
 
-def ensure_user(session: Session, *, email: str, password: str, role: str) -> bool:
+def ensure_user(
+    session: Session, *, email: str, password: str, role: str, status: str = STATUS_ACTIVE
+) -> bool:
     """Create the user unless one with this email exists. True when it was created."""
     if find_user(session, email) is not None:
         return False
@@ -82,6 +89,7 @@ def ensure_user(session: Session, *, email: str, password: str, role: str) -> bo
         "email": email,
         "password_hash": hash_password(password),
         "role": role,
+        "status": status,
     }
     if _KEY_COLUMN.type.python_type is str:
         values[_KEY] = str(uuid4())
@@ -90,49 +98,108 @@ def ensure_user(session: Session, *, email: str, password: str, role: str) -> bo
     return True
 
 
-def issue_token(user: User) -> str:
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _as_utc(moment: datetime) -> datetime:
+    """`moment`, timezone-aware. Some databases (SQLite) drop the offset on the round trip."""
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+
+
+def create_session(db: Session, user: User) -> str:
+    """Issue a new opaque token for `user` and persist the session it backs."""
+    token = secrets.token_urlsafe(32)
     now = datetime.now(UTC)
-    claims = {
-        "sub": str(getattr(user, _KEY)),
-        "role": user.role,
-        "iat": now,
-        "exp": now + TOKEN_LIFETIME,
-    }
-    return jwt.encode(claims, _SECRET, algorithm=_ALGORITHM)
+    db.add(
+        UserSession(
+            id=str(uuid4()),
+            user_id=str(getattr(user, _KEY)),
+            token_hash=_hash_token(token),
+            created_at=now,
+            last_seen_at=now,
+        )
+    )
+    db.commit()
+    return token
+
+
+def find_active_session(db: Session, token: str) -> UserSession | None:
+    """The session `token` names, unless it was never issued, was revoked (AC-011), or
+    has sat idle past SESSION_IDLE_MINUTES (AC-012)."""
+    row = db.scalars(
+        select(UserSession).where(UserSession.token_hash == _hash_token(token))
+    ).first()
+    if row is None or row.revoked_at is not None:
+        return None
+    if datetime.now(UTC) - _as_utc(row.last_seen_at) > IDLE_TIMEOUT:
+        return None
+    return row
+
+
+def revoke_session(db: Session, row: UserSession) -> None:
+    """End `row` (AC-011): sign-out, or an account being suspended or banned."""
+    row.revoked_at = datetime.now(UTC)
+    db.commit()
 
 
 def _refused() -> HTTPException:
-    return HTTPException(
-        status.HTTP_401_UNAUTHORIZED,
-        "Sign in first.",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    status_code, message = NOT_AUTHENTICATED
+    return HTTPException(status_code, message, headers={"WWW-Authenticate": "Bearer"})
+
+
+def _bearer_token(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> str:
+    if credentials is None:
+        raise _refused()
+    return credentials.credentials
+
+
+def current_session(
+    token: Annotated[str, Depends(_bearer_token)],
+    session: Annotated[Session, Depends(get_db)],
+) -> tuple[UserSession, User]:
+    """The session `token` names and the user it belongs to, or 401 (AC-011, AC-012).
+
+    Add `Depends(current_session)` to a route that must revoke the session it was called
+    with (POST /auth/logout); add `Depends(current_user)` to one that only needs who is
+    signed in.
+    """
+    row = find_active_session(session, token)
+    if row is None:
+        raise _refused()
+    key_type = _KEY_COLUMN.type.python_type
+    user = session.get(User, key_type(row.user_id))
+    if user is None or user.status != STATUS_ACTIVE:
+        # A suspended or banned account loses its already-active sessions immediately
+        # (AC-011, NFR-002), not only future sign-ins: this check runs on every call.
+        raise _refused()
+    row.last_seen_at = datetime.now(UTC)
+    session.commit()
+    return row, user
 
 
 def current_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-    session: Annotated[Session, Depends(get_db)],
+    pair: Annotated[tuple[UserSession, User], Depends(current_session)],
 ) -> User:
     """The signed-in user. Add `Depends(current_user)` to any route that needs one."""
-    if credentials is None:
-        raise _refused()
-    try:
-        claims = jwt.decode(credentials.credentials, _SECRET, algorithms=[_ALGORITHM])
-        key = _KEY_COLUMN.type.python_type(claims["sub"])
-    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
-        raise _refused() from None
-    user = session.get(User, key)
-    if user is None:
-        raise _refused()
-    return user
+    return pair[1]
 
 
-@router.post("/login")
+@router.post("/login", responses={401: {"description": INVALID_CREDENTIALS[1]}})
 def login(body: LoginRequest, session: Annotated[Session, Depends(get_db)]) -> LoginResponse:
     user = find_user(session, body.email.strip())
-    if user is None or not verify_password(body.password, user.password_hash or ""):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
-    return LoginResponse(token=issue_token(user))
+    if (
+        user is None
+        or not verify_password(body.password, user.password_hash or "")
+        or user.status != STATUS_ACTIVE
+    ):
+        # AC-010/NFR-003: a wrong password, an unknown email and a suspended or banned
+        # account are all refused with the same message, so none can be told apart.
+        status_code, message = INVALID_CREDENTIALS
+        raise HTTPException(status_code, message)
+    return LoginResponse(token=create_session(session, user))
 
 
 @router.get("/me")

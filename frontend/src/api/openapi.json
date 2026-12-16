@@ -34,6 +34,9 @@
               }
             }
           },
+          "401": {
+            "description": "Wrong email or password."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -64,6 +67,36 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Logout",
+        "description": "Revoke the session token this call was authenticated with (AC-011).",
+        "operationId": "logout_auth_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
           }
         },
         "security": [
@@ -162,6 +195,18 @@
           "token"
         ],
         "title": "LoginResponse"
+      },
+      "LogoutResponse": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "LogoutResponse",
+        "description": "What POST /auth/logout returns once the session token has been revoked."
       },
       "ValidationError": {
         "properties": {
