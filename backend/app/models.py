@@ -37,6 +37,17 @@ class User(Base):
     age_confirmed: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
+    # US-006 public profile fields (AC-015). All unset until the owner saves them for
+    # the first time (GET /me returns them as null, app/schemas.py `ProfileResponse`).
+    # `handle` is unique (compared case-insensitively by app/services.py, AC-016); a
+    # user who has never chosen one has no row competing for any handle, so this stays
+    # nullable rather than defaulting to something derived (e.g. from the email).
+    handle: Mapped[str | None] = mapped_column(String(32), nullable=True, unique=True)
+    display_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    bio: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # The CDN address of the saved avatar (AC-017, NFR-009), never the S3 bucket's own
+    # address: app/storage.py builds it from AVATAR_CDN_DOMAIN once the upload succeeds.
+    avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class UserSession(Base):

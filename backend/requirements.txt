@@ -7,6 +7,10 @@ psycopg[binary]==3.2.3
 alembic==1.13.3
 bcrypt==4.2.1
 PyJWT==2.9.0
+# Avatar upload (US-006, AC-017): Amazon S3 client, and multipart form parsing for the
+# file FastAPI receives at POST /me/avatar.
+boto3==1.35.36
+python-multipart==0.0.12
 
 # Checks. The platform installs and runs this file before it reports that the
 # generated tests pass, so the test dependencies belong here rather than in a

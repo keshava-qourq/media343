@@ -26,3 +26,37 @@ ACCOUNT_NOT_VERIFIED = (
 # GET /me, POST /auth/logout, and anything else behind `current_user`: no token, an
 # invalid one, or one that is expired or revoked (AC-011, AC-012).
 NOT_AUTHENTICATED = (status.HTTP_401_UNAUTHORIZED, "Sign in first.")
+
+# PATCH /me - AC-016: the requested @handle is already held by another account (compared
+# case-insensitively, app/services.py).
+HANDLE_TAKEN = (status.HTTP_409_CONFLICT, "This handle is already taken.")
+
+# PATCH /me - AC-016: the requested @handle is blank, too short, too long, or uses a
+# character other than a letter, a digit or an underscore, or does not start with a
+# letter.
+HANDLE_INVALID = (
+    status.HTTP_422_UNPROCESSABLE_ENTITY,
+    "Handles must be 3-20 characters, start with a letter, and use only letters, "
+    "numbers and underscores.",
+)
+
+# PATCH /me - AC-015: the display name or bio is longer than its allowed limit
+# (app/services.py DISPLAY_NAME_MAX_LENGTH, BIO_MAX_LENGTH).
+PROFILE_FIELD_TOO_LONG = (
+    status.HTTP_422_UNPROCESSABLE_ENTITY,
+    "Display name must be at most 50 characters and bio at most 280 characters.",
+)
+
+# POST /me/avatar - AC-017: the uploaded file is not one of the accepted image types
+# (app/storage.py ALLOWED_AVATAR_TYPES).
+AVATAR_INVALID_TYPE = (
+    status.HTTP_422_UNPROCESSABLE_ENTITY,
+    "Avatar must be a PNG, JPEG or WebP image.",
+)
+
+# POST /me/avatar - AC-017: the uploaded file is larger than the allowed limit
+# (app/storage.py MAX_AVATAR_BYTES).
+AVATAR_TOO_LARGE = (
+    status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+    "Avatar must be at most 5MB.",
+)

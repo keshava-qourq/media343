@@ -35,7 +35,7 @@
             }
           },
           "401": {
-            "description": "Wrong email or password."
+            "description": "Invalid email or credentials."
           },
           "422": {
             "description": "Validation Error",
@@ -106,6 +106,126 @@
         ]
       }
     },
+    "/me": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Get Profile",
+        "description": "AC-015: the profile exactly as it was last saved.",
+        "operationId": "get_profile_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Update My Profile",
+        "description": "AC-015: save a display name, bio and/or handle within their limits.\n\nAC-016: a taken or invalid handle is rejected (409 / 422) and nothing is changed.",
+        "operationId": "update_my_profile_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "409": {
+            "description": "This handle is already taken."
+          },
+          "422": {
+            "description": "Handles must be 3-20 characters, start with a letter, and use only letters, numbers and underscores. Display name must be at most 50 characters and bio at most 280 characters."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/me/avatar": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Upload My Avatar",
+        "description": "AC-017: store the uploaded image in S3 and save its CDN address as the avatar.",
+        "operationId": "upload_my_avatar_me_avatar_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_my_avatar_me_avatar_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "413": {
+            "description": "Avatar must be at most 5MB."
+          },
+          "422": {
+            "description": "Avatar must be a PNG, JPEG or WebP image."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -129,6 +249,20 @@
   },
   "components": {
     "schemas": {
+      "Body_upload_my_avatar_me_avatar_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_my_avatar_me_avatar_post"
+      },
       "CurrentUser": {
         "properties": {
           "id": {
@@ -142,13 +276,28 @@
           "role": {
             "type": "string",
             "title": "Role"
+          },
+          "ageConfirmed": {
+            "type": "boolean",
+            "title": "Ageconfirmed"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
           }
         },
         "type": "object",
         "required": [
           "id",
           "email",
-          "role"
+          "role",
+          "ageConfirmed",
+          "verified",
+          "active"
         ],
         "title": "CurrentUser"
       },
@@ -207,6 +356,97 @@
         "type": "object",
         "title": "LogoutResponse",
         "description": "What POST /auth/logout returns once the session token has been revoked."
+      },
+      "ProfileResponse": {
+        "properties": {
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "displayName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayname"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          }
+        },
+        "type": "object",
+        "title": "ProfileResponse",
+        "description": "What GET /me returns: the public profile fields of US-006.\n\n`handle`, `display_name` and `bio` are unset (`None`) until the owner saves them for\nthe first time (AC-015). `avatar_url` is the CDN address of the saved avatar image,\nnever an app-server or raw-bucket address (AC-017, NFR-009); it is `None` until an\navatar has been uploaded."
+      },
+      "ProfileUpdateRequest": {
+        "properties": {
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "displayName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayname"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          }
+        },
+        "type": "object",
+        "title": "ProfileUpdateRequest",
+        "description": "What PATCH /me accepts (US-006.1): any of the three fields, each left out or sent\nas `None` to leave it as it is. `handle` is validated for format and uniqueness\n(AC-016); `display_name` and `bio` are checked against their length limits\n(AC-015). None of the three is required, so a save that only changes one field\nnever has to resend the others."
       },
       "ValidationError": {
         "properties": {

@@ -36,3 +36,31 @@ class LogoutResponse(ApiModel):
     """What POST /auth/logout returns once the session token has been revoked."""
 
     success: bool = True
+
+
+class ProfileResponse(ApiModel):
+    """What GET /me returns: the public profile fields of US-006.
+
+    `handle`, `display_name` and `bio` are unset (`None`) until the owner saves them for
+    the first time (AC-015). `avatar_url` is the CDN address of the saved avatar image,
+    never an app-server or raw-bucket address (AC-017, NFR-009); it is `None` until an
+    avatar has been uploaded.
+    """
+
+    handle: str | None = None
+    display_name: str | None = None
+    bio: str | None = None
+    avatar_url: str | None = None
+
+
+class ProfileUpdateRequest(ApiModel):
+    """What PATCH /me accepts (US-006.1): any of the three fields, each left out or sent
+    as `None` to leave it as it is. `handle` is validated for format and uniqueness
+    (AC-016); `display_name` and `bio` are checked against their length limits
+    (AC-015). None of the three is required, so a save that only changes one field
+    never has to resend the others.
+    """
+
+    handle: str | None = None
+    display_name: str | None = None
+    bio: str | None = None

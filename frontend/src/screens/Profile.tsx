@@ -6,6 +6,7 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
 
 const {
   Button,
@@ -61,6 +62,7 @@ const PEOPLE = {
     joined: "Joined March 2026",
     followers: 418,
     following: 207,
+    avatarUrl: "",
   },
 };
 
@@ -181,14 +183,51 @@ export default function Screen() {
   });
   const [errs, setErrs] = React.useState({});
   const [avatarFile, setAvatarFile] = React.useState("");
+  const [avatarPreview, setAvatarPreview] = React.useState("");
   const [saved, setSaved] = React.useState("");
+  const [profileLoading, setProfileLoading] = React.useState(true);
+  const [profileError, setProfileError] = React.useState("");
   const menuRef = React.useRef(null);
+  const fileInputRef = React.useRef(null);
 
   React.useEffect(() => {
     setLoading(true);
     const t = setTimeout(() => setLoading(false), 420);
     return () => clearTimeout(t);
   }, [who]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setProfileLoading(true);
+    setProfileError("");
+    api
+      .GET("/me")
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error || !data) {
+          setProfileError("We could not load your profile. Refresh to try again.");
+          return;
+        }
+        const next = {
+          handle: data.handle || PEOPLE.me.handle,
+          name: data.displayName || PEOPLE.me.name,
+          bio: data.bio ?? PEOPLE.me.bio,
+          avatarUrl: data.avatarUrl ?? "",
+        };
+        setMe((prev) => ({ ...prev, ...next }));
+        setForm({ handle: next.handle, name: next.name, bio: next.bio });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setProfileError("We could not load your profile. Refresh to try again.");
+      })
+      .finally(() => {
+        if (!cancelled) setProfileLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const mine = who === "me";
   const person = mine ? me : PEOPLE.lenakraus;
@@ -249,12 +288,18 @@ export default function Screen() {
       setSaved("");
       return;
     }
-    setMe({ ...me, handle: h, name: form.name.trim(), bio: form.bio.trim() });
+    setMe({
+      ...me,
+      handle: h,
+      name: form.name.trim(),
+      bio: form.bio.trim(),
+      avatarUrl: avatarPreview || me.avatarUrl,
+    });
     setSaved(
       "@" +
         h +
         (avatarFile
-          ? " is updated, and " + avatarFile + " is on its way to Amazon S3."
+          ? " is updated, and " + avatarFile + " is stored in Amazon S3 and shown as your avatar."
           : " is updated. Anyone opening your profile sees it now."),
     );
   };
@@ -317,7 +362,11 @@ export default function Screen() {
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 gap-4">
-            <Avatar name={person.name} className="h-16 w-16 shrink-0" />
+            <Avatar
+              name={person.name}
+              src={mine ? me.avatarUrl || undefined : undefined}
+              className="h-16 w-16 shrink-0"
+            />
             <div className="min-w-0">
               <h1
                 className="text-[30px] font-semibold leading-tight"
@@ -601,6 +650,16 @@ export default function Screen() {
           <h2 id="edit-h" className="sr-only">
             Edit your profile
           </h2>
+          {profileError ? (
+            <p
+              role="alert"
+              className="mb-3 flex items-center gap-2 rounded-[12px] border p-3 text-sm"
+              style={{ borderColor: line, color: primary }}
+            >
+              <AlertCircle size={14} aria-hidden="true" />
+              {profileError}
+            </p>
+          ) : null}
           <form
             onSubmit={saveProfile}
             className="space-y-5 rounded-[16px] border p-5"
@@ -694,15 +753,34 @@ export default function Screen() {
             <div className="space-y-1">
               <span className="block text-sm font-medium">Avatar</span>
               <div className="flex flex-wrap items-center gap-3">
-                <Avatar name={form.name || me.name} className="h-12 w-12" />
+                <Avatar
+                  name={form.name || me.name}
+                  src={avatarPreview || me.avatarUrl || undefined}
+                  className="h-12 w-12"
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="sr-only"
+                  aria-label="Choose a photo"
+                  onChange={(e) => {
+                    const file = e.target.files && e.target.files[0];
+                    if (!file) return;
+                    setAvatarFile(file.name);
+                    setSaved("");
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      setAvatarPreview(String(reader.result || ""));
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                />
                 <Button
                   type="button"
                   variant="secondary"
                   className="min-h-[44px]"
-                  onClick={() => {
-                    setAvatarFile("miranda-desk-dec.jpg");
-                    setSaved("");
-                  }}
+                  onClick={() => fileInputRef.current && fileInputRef.current.click()}
                 >
                   <Upload size={14} aria-hidden="true" /> Choose a photo
                 </Button>
@@ -717,10 +795,11 @@ export default function Screen() {
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 type="submit"
+                disabled={profileLoading}
                 className="min-h-[44px] px-5"
                 style={{ backgroundColor: primary, color: brand.backgroundColor }}
               >
-                Save profile
+                {profileLoading ? "Loading your profile…" : "Save profile"}
               </Button>
               <Button
                 type="button"
