@@ -21,6 +21,35 @@ function fillRequired({ withAge }: { withAge: boolean }) {
   }
 }
 
+describe("AuthForm: password field security", () => {
+  it("[AC-013] masks the password input on the sign-in form so it is never shown in plain text", () => {
+    render(<AuthForm requireMfa={false} />);
+    const passwordInput = screen.getByLabelText("Password") as HTMLInputElement;
+    expect(passwordInput.type).toBe("password");
+  });
+
+  it("[AC-013] masks the password input on the registration form so it is never shown in plain text", () => {
+    render(<AuthForm requireMfa={false} />);
+    openRegister();
+    const passwordInput = screen.getByLabelText("Password") as HTMLInputElement;
+    expect(passwordInput.type).toBe("password");
+  });
+
+  it("[AC-014] never echoes the submitted password back in the confirmation notice", async () => {
+    const onSubmit = vi.fn();
+    render(<AuthForm requireMfa={false} onSubmit={onSubmit} />);
+    openRegister();
+
+    const secret = crypto.randomUUID();
+    fillRequired({ withAge: true });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: secret } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByRole("heading", { name: "You are in" })).toBeInTheDocument();
+    expect(screen.queryByText(secret)).not.toBeInTheDocument();
+  });
+});
+
 describe("AuthForm registration: age self-attestation", () => {
   it("[AC-004] blocks submission and reminds of the 13-and-older minimum age when unconfirmed", async () => {
     render(<AuthForm requireMfa={false} />);

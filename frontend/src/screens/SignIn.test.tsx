@@ -274,3 +274,39 @@ describe("Sign in / Create account: email verification link", () => {
     expect(screen.getByText("That link no longer works")).toBeInTheDocument();
   });
 });
+
+describe("Sign in / Create account: password field security", () => {
+  it("[AC-013] masks the sign-in password input and states passwords are kept only as a salted hash", () => {
+    renderScreen();
+
+    const passwordInput = screen.getByLabelText("Password") as HTMLInputElement;
+    expect(passwordInput.type).toBe("password");
+    expect(
+      screen.getByText(
+        (_, node) =>
+          node?.textContent ===
+          "Passwords are kept only as a salted hash. Nobody at Media343 can read yours, and support cannot look it up.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-013] masks the create-account password input so the typed value is never shown in plain text", () => {
+    renderScreen();
+    openRegisterTab();
+
+    const passwordInput = screen.getByLabelText("Password") as HTMLInputElement;
+    expect(passwordInput.type).toBe("password");
+  });
+
+  it("[AC-014] never renders the submitted password value anywhere on the sign-in screen", async () => {
+    const token = crypto.randomUUID();
+    loginMock.mockResolvedValue({ data: { token }, error: undefined });
+    renderScreen();
+
+    const secret = crypto.randomUUID();
+    submitSignin({ email: `user.${crypto.randomUUID()}@example.com`, password: secret });
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("home"));
+    expect(screen.queryByText(secret)).not.toBeInTheDocument();
+  });
+});
