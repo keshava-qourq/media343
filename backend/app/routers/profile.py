@@ -22,23 +22,24 @@ from app.errors import (
     PROFILE_FIELD_TOO_LONG,
 )
 from app.schemas import ProfileResponse, ProfileUpdateRequest
-from app.services import save_avatar, update_profile
+from app.services import save_avatar, update_profile, view_profile
 
 router = APIRouter(tags=["Profile"])
 
 
 def _to_response(user: User) -> ProfileResponse:
-    return ProfileResponse(
-        handle=user.handle,
-        display_name=user.display_name,
-        bio=user.bio,
-        avatar_url=user.avatar_url,
-    )
+    return view_profile(user)
 
 
 @router.get("/me", responses={401: {"description": NOT_AUTHENTICATED[1]}})
 def get_profile(user: Annotated[User, Depends(current_user)]) -> ProfileResponse:
-    """AC-015: the profile exactly as it was last saved."""
+    """AC-015: the profile exactly as it was last saved.
+
+    US-007 (AC-018, AC-019): handle, display name, bio, avatar and follower/following
+    counts, the fields a public profile view is built from. This always shows the
+    signed-in user's own account, so a block between them and anyone else (NFR-006)
+    never has anything of theirs to hide here (see app/services.py `view_profile`).
+    """
     return _to_response(user)
 
 

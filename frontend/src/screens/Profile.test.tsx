@@ -153,4 +153,65 @@ describe("Profile settings screen", () => {
       await screen.findByText("We could not load your profile. Refresh to try again."),
     ).toBeInTheDocument();
   });
+
+  it("[AC-018] shows the handle, display name, bio, follower/following counts and posts newest first", async () => {
+    getMock.mockResolvedValue({ data: undefined, error: undefined });
+    renderScreen();
+
+    expect(screen.getByRole("heading", { name: "Lena Kraus" })).toBeInTheDocument();
+    expect(screen.getByText("@lenakraus")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Transit maps, platform signage and far too much filter coffee. Drawing the Leipzig night network one line at a time.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("followers")).toBeInTheDocument();
+    expect(screen.getByText("following")).toBeInTheDocument();
+
+    const posts = await screen.findAllByText(/^(14 Dec|13 Dec|12 Dec|11 Dec|10 Dec), /);
+    expect(posts.map((n) => n.textContent)).toEqual([
+      "14 Dec, 09:12",
+      "13 Dec, 18:40",
+      "12 Dec, 08:05",
+      "11 Dec, 21:33",
+      "10 Dec, 07:58",
+    ]);
+  });
+
+  it("[AC-019] hides posts and interactions once the viewer blocks the profile owner", async () => {
+    getMock.mockResolvedValue({ data: undefined, error: undefined });
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.click(screen.getByRole("button", { name: "Block @lenakraus" }));
+    fireEvent.click(screen.getByRole("button", { name: "Block @lenakraus" }));
+
+    expect(await screen.findByText("You blocked @lenakraus")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Their posts, replies and likes stay hidden from you, and they cannot follow you or reply to yours.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/09:12/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Follow" })).toBeDisabled();
+  });
+
+  it("[AC-019] hides posts and interactions when the profile owner has blocked the viewer", async () => {
+    getMock.mockResolvedValue({ data: undefined, error: undefined });
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "View @zaraultra" }));
+
+    expect(await screen.findByText("@zaraultra has blocked you")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Their posts, replies and likes stay hidden from you, and you cannot follow or reply to theirs.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Follow" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText("You can't follow, reply to or report @zaraultra: they have blocked you."),
+    ).toBeInTheDocument();
+  });
 });

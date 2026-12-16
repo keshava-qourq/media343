@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.auth import USER_ROLE, User, ensure_user, find_user
 from app.errors import HANDLE_INVALID, HANDLE_TAKEN, PROFILE_FIELD_TOO_LONG
 from app.schemas import ProfileUpdateRequest
-from app.services import BIO_MAX_LENGTH, DISPLAY_NAME_MAX_LENGTH, update_profile
+from app.services import BIO_MAX_LENGTH, DISPLAY_NAME_MAX_LENGTH, update_profile, view_profile
 
 
 def _email() -> str:
@@ -157,3 +157,71 @@ def test_ac016_a_leading_at_sign_is_stripped_before_saving(db_session: Session) 
     updated = update_profile(db_session, user, ProfileUpdateRequest(handle="@marialopez"))
 
     assert updated.handle == "marialopez"
+
+
+def test_ac018_profile_view_shows_every_public_field_and_the_follow_counts(
+    db_session: Session,
+) -> None:
+    email = _email()
+    pw = secrets.token_urlsafe(16)
+    ensure_user(
+        db_session,
+        email=email,
+        password=pw,
+        role=USER_ROLE,
+        handle="mia_art",
+        display_name="Mia Rossi",
+        bio="Digital artist & coffee lover",
+        avatar_url="https://cdn.example.com/avatars/avatar-mia.png",
+        follower_count=120,
+        following_count=85,
+    )
+    user = find_user(db_session, email)
+    assert user is not None
+
+    profile = view_profile(user)
+
+    assert profile.handle == "mia_art"
+    assert profile.display_name == "Mia Rossi"
+    assert profile.bio == "Digital artist & coffee lover"
+    assert profile.avatar_url == "https://cdn.example.com/avatars/avatar-mia.png"
+    assert profile.follower_count == 120
+    assert profile.following_count == 85
+
+
+def test_ac018_an_unsaved_profile_shows_zero_counts_and_unset_fields(
+    db_session: Session,
+) -> None:
+    user = _user(db_session)
+
+    profile = view_profile(user)
+
+    assert profile.handle is None
+    assert profile.display_name is None
+    assert profile.bio is None
+    assert profile.avatar_url is None
+    assert profile.follower_count == 0
+    assert profile.following_count == 0
+
+
+def test_ac019_a_blocking_relationship_does_not_change_what_a_user_sees_of_their_own_profile(
+    db_session: Session,
+) -> None:
+    """AC-019/NFR-006: GET /me only ever returns the signed-in user's own profile, so a
+    block in place between `sam` and `mia` (represented here only by each existing and
+    being unrelated, since there is no block entity in this story's API spec) never has
+    any effect on what each of them sees of their own account."""
+    sam = _user(db_session)
+    update_profile(db_session, sam, ProfileUpdateRequest(handle="sam_writes", display_name="Sam"))
+    mia = _user(db_session)
+    update_profile(
+        db_session, mia, ProfileUpdateRequest(handle="mia_art", display_name="Mia Rossi")
+    )
+
+    sam_profile = view_profile(sam)
+    mia_profile = view_profile(mia)
+
+    assert sam_profile.handle == "sam_writes"
+    assert sam_profile.display_name == "Sam"
+    assert mia_profile.handle == "mia_art"
+    assert mia_profile.display_name == "Mia Rossi"

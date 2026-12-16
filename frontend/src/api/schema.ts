@@ -68,6 +68,11 @@ export interface paths {
         /**
          * Get Profile
          * @description AC-015: the profile exactly as it was last saved.
+         *
+         *     US-007 (AC-018, AC-019): handle, display name, bio, avatar and follower/following
+         *     counts, the fields a public profile view is built from. This always shows the
+         *     signed-in user's own account, so a block between them and anyone else (NFR-006)
+         *     never has anything of theirs to hide here (see app/services.py `view_profile`).
          */
         get: operations["get_profile_me_get"];
         put?: never;
@@ -181,12 +186,16 @@ export interface components {
         };
         /**
          * ProfileResponse
-         * @description What GET /me returns: the public profile fields of US-006.
+         * @description What GET /me returns: the public profile fields of US-006, plus the
+         *     follower/following counts of US-007 (AC-018).
          *
          *     `handle`, `display_name` and `bio` are unset (`None`) until the owner saves them for
          *     the first time (AC-015). `avatar_url` is the CDN address of the saved avatar image,
          *     never an app-server or raw-bucket address (AC-017, NFR-009); it is `None` until an
-         *     avatar has been uploaded.
+         *     avatar has been uploaded. `follower_count` and `following_count` are the counts a
+         *     profile view shows alongside the rest of these fields (AC-018); a block in place
+         *     between the viewer and the owner does not change what this endpoint returns, since it
+         *     only ever returns the signed-in user's own profile (AC-019, NFR-006).
          */
         ProfileResponse: {
             /** Handle */
@@ -197,6 +206,16 @@ export interface components {
             bio?: string | null;
             /** Avatarurl */
             avatarUrl?: string | null;
+            /**
+             * Followercount
+             * @default 0
+             */
+            followerCount: number;
+            /**
+             * Followingcount
+             * @default 0
+             */
+            followingCount: number;
         };
         /**
          * ProfileUpdateRequest

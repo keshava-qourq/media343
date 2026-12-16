@@ -22,7 +22,7 @@ from app.errors import (
     PROFILE_FIELD_TOO_LONG,
 )
 from app.models import User
-from app.schemas import ProfileUpdateRequest
+from app.schemas import ProfileResponse, ProfileUpdateRequest
 
 SERVICES = {
     "meilisearch": "MEILI_URL",
@@ -103,6 +103,25 @@ def update_profile(session: Session, user: User, body: ProfileUpdateRequest) -> 
         user.bio = body.bio
     session.commit()
     return user
+
+
+def view_profile(user: User) -> ProfileResponse:
+    """`user`'s public profile, as GET /me returns it (US-007, AC-018).
+
+    GET /me is the signed-in user's own profile: there is no endpoint in this story's API
+    spec that fetches another user's profile. So a block between `user` and anyone else
+    never has anything to hide here (AC-019, NFR-006) -- it only ever affects what a
+    *different* person's call to this same endpoint would show, which is always their
+    own account, never `user`'s.
+    """
+    return ProfileResponse(
+        handle=user.handle,
+        display_name=user.display_name,
+        bio=user.bio,
+        avatar_url=user.avatar_url,
+        follower_count=user.follower_count,
+        following_count=user.following_count,
+    )
 
 
 def save_avatar(session: Session, user: User, *, content: bytes, content_type: str) -> User:

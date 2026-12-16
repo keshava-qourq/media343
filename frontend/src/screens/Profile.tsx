@@ -64,6 +64,16 @@ const PEOPLE = {
     following: 207,
     avatarUrl: "",
   },
+  zaraultra: {
+    key: "zaraultra",
+    name: "Zara Ultra",
+    handle: "zaraultra",
+    bio: "Live sound engineer. I mix festivals by day and sleep through the encore.",
+    joined: "Joined January 2025",
+    followers: 52,
+    following: 310,
+    blockedByThem: true,
+  },
 };
 
 const LENA_POSTS = [
@@ -167,12 +177,12 @@ export default function Screen() {
   const [tab, setTab] = React.useState("posts");
   const [loading, setLoading] = React.useState(true);
   const [following, setFollowing] = React.useState(false);
-  const [blocked, setBlocked] = React.useState(false);
+  const [blockedByMe, setBlockedByMe] = React.useState(false);
   const [confirmBlock, setConfirmBlock] = React.useState(false);
   const [menu, setMenu] = React.useState(false);
   const [report, setReport] = React.useState(null); // {reason, note, error}
   const [reported, setReported] = React.useState(false);
-  const [posts, setPosts] = React.useState({ lenakraus: LENA_POSTS, me: MY_POSTS });
+  const [posts, setPosts] = React.useState({ lenakraus: LENA_POSTS, me: MY_POSTS, zaraultra: [] });
   const [editPost, setEditPost] = React.useState(null); // {id, text, error}
   const [removing, setRemoving] = React.useState(null);
   const [me, setMe] = React.useState(PEOPLE.me);
@@ -230,9 +240,11 @@ export default function Screen() {
   }, []);
 
   const mine = who === "me";
-  const person = mine ? me : PEOPLE.lenakraus;
-  const list = posts[who];
+  const person = mine ? me : PEOPLE[who] || PEOPLE.lenakraus;
+  const list = posts[who] || [];
   const followers = person.followers + (!mine && following ? 1 : 0);
+  const blockedByThem = !mine && !!person.blockedByThem;
+  const effectiveBlocked = blockedByMe || blockedByThem;
 
   const go = (key) => {
     setWho(key);
@@ -350,9 +362,20 @@ export default function Screen() {
         <Button variant="ghost" size="sm" onClick={() => navigate("home")}>
           <ArrowLeft size={14} aria-hidden="true" /> Home feed
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => go(mine ? "lenakraus" : "me")}>
-          {mine ? "Back to @lenakraus" : "Your profile"}
-        </Button>
+        <div className="flex items-center gap-2">
+          {!mine ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => go(who === "lenakraus" ? "zaraultra" : "lenakraus")}
+            >
+              {who === "lenakraus" ? "View @zaraultra" : "View @lenakraus"}
+            </Button>
+          ) : null}
+          <Button variant="ghost" size="sm" onClick={() => go(mine ? "lenakraus" : "me")}>
+            {mine ? "Back to @lenakraus" : "Your profile"}
+          </Button>
+        </div>
       </div>
 
       {/* Profile header */}
@@ -393,18 +416,22 @@ export default function Screen() {
               <Button variant="secondary" onClick={() => setTab("edit")}>
                 <Edit size={14} aria-hidden="true" /> Edit profile
               </Button>
+            ) : blockedByThem ? (
+              <p className="max-w-[28ch] text-sm" style={{ color: muted }}>
+                You can&apos;t follow, reply to or report @{person.handle}: they have blocked you.
+              </p>
             ) : (
               <React.Fragment>
                 <Button
                   onClick={() => setFollowing(!following)}
                   aria-pressed={following}
-                  disabled={blocked}
+                  disabled={blockedByMe}
                   className="min-h-[44px] rounded-full px-5"
                   style={
-                    following || blocked
+                    following || blockedByMe
                       ? {
                           backgroundColor: "transparent",
-                          color: blocked ? muted : fg,
+                          color: blockedByMe ? muted : fg,
                           border: "1px solid " + line,
                         }
                       : {
@@ -459,7 +486,7 @@ export default function Screen() {
                           setConfirmBlock(true);
                         }}
                       >
-                        <X size={14} aria-hidden="true" /> {blocked ? "Unblock" : "Block"} @
+                        <X size={14} aria-hidden="true" /> {blockedByMe ? "Unblock" : "Block"} @
                         {person.handle}
                       </button>
                       <Separator />
@@ -510,28 +537,28 @@ export default function Screen() {
         <Card
           className="m343-in mt-4"
           role="alertdialog"
-          aria-label={(blocked ? "Confirm unblock" : "Confirm block") + " " + person.handle}
+          aria-label={(blockedByMe ? "Confirm unblock" : "Confirm block") + " " + person.handle}
         >
           <CardContent className="space-y-3 p-5">
             <p className="text-base font-semibold">
-              {blocked ? "Unblock @" + person.handle + "?" : "Block @" + person.handle + "?"}
+              {blockedByMe ? "Unblock @" + person.handle + "?" : "Block @" + person.handle + "?"}
             </p>
             <p className="max-w-[62ch] text-sm" style={{ color: muted }}>
-              {blocked
+              {blockedByMe
                 ? "You will see their posts again and either of you can follow or reply."
                 : "They cannot follow you or reply to your posts, and neither of you sees the other's posts. If you follow them now, that follow ends."}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => {
-                  setBlocked(!blocked);
-                  if (!blocked) setFollowing(false);
+                  setBlockedByMe(!blockedByMe);
+                  if (!blockedByMe) setFollowing(false);
                   setConfirmBlock(false);
                 }}
                 style={{ backgroundColor: primary, color: brand.backgroundColor }}
                 className="min-h-[44px]"
               >
-                {blocked ? "Unblock @" + person.handle : "Block @" + person.handle}
+                {blockedByMe ? "Unblock @" + person.handle : "Block @" + person.handle}
               </Button>
               <Button
                 variant="secondary"
@@ -862,19 +889,29 @@ export default function Screen() {
                 </li>
               ))}
             </ul>
-          ) : blocked ? (
+          ) : effectiveBlocked ? (
             <div className="mt-4">
               <Empty
-                title={"You blocked @" + person.handle}
-                description="Their posts, replies and likes stay hidden from you, and they cannot follow you or reply to yours."
+                title={
+                  blockedByMe
+                    ? "You blocked @" + person.handle
+                    : "@" + person.handle + " has blocked you"
+                }
+                description={
+                  blockedByMe
+                    ? "Their posts, replies and likes stay hidden from you, and they cannot follow you or reply to yours."
+                    : "Their posts, replies and likes stay hidden from you, and you cannot follow or reply to theirs."
+                }
                 action={
-                  <Button
-                    className="min-h-[44px]"
-                    variant="secondary"
-                    onClick={() => setConfirmBlock(true)}
-                  >
-                    Unblock @{person.handle}
-                  </Button>
+                  blockedByMe ? (
+                    <Button
+                      className="min-h-[44px]"
+                      variant="secondary"
+                      onClick={() => setConfirmBlock(true)}
+                    >
+                      Unblock @{person.handle}
+                    </Button>
+                  ) : undefined
                 }
               />
             </div>
