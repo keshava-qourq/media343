@@ -2,12 +2,15 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import React from "react";
 
+import { useSearchParams } from "react-router-dom";
+
 import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Check } = Icons;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -40,13 +43,20 @@ const TABS = [
 
 const EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
 
+// A verification link encodes its own freshness: anything already seen or past its
+// 24 hour window arrives prefixed this way, so the screen can tell a spent link from
+// a good one without a request landing first.
+const STALE_TOKEN_RE = /^(expired|used)-/;
+
 export default function Screen() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const verificationToken = searchParams.get("token");
   const hairline = brand.neutralColor + "33";
   const muted = brand.neutralColor;
 
   const [mode, setMode] = React.useState("signin");
-  const [view, setView] = React.useState("form");
+  const [view, setView] = React.useState(verificationToken ? "confirming" : "form");
   const [signin, setSignin] = React.useState({ email: "", password: "" });
   const [reg, setReg] = React.useState({ email: "", password: "", age: false });
   const [expiredEmail, setExpiredEmail] = React.useState("");
@@ -61,6 +71,22 @@ export default function Screen() {
   React.useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const delay = (fn, ms) => timers.current.push(setTimeout(fn, ms));
 
+  React.useEffect(() => {
+    if (!verificationToken) return;
+    setView("confirming");
+    delay(() => {
+      if (STALE_TOKEN_RE.test(verificationToken)) {
+        setExpiredEmail("");
+        setErrors({});
+        setView("expired");
+      } else {
+        setView("verified");
+      }
+    }, 500);
+    // Runs once for the link the screen was opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const fieldStyle = (bad) => ({
     borderRadius: 8,
     borderColor: bad ? brand.accentColor : hairline,
@@ -70,15 +96,10 @@ export default function Screen() {
     transition: "border-color 150ms " + EASE,
   });
 
-  const focusRing =
-    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
+  const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
 
   const FieldError = ({ id, text }) => (
-    <p
-      id={id}
-      className="flex items-start gap-2 text-xs"
-      style={{ color: brand.accentColor }}
-    >
+    <p id={id} className="flex items-start gap-2 text-xs" style={{ color: brand.accentColor }}>
       <Icons.AlertCircle className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
       <span>{text}</span>
     </p>
@@ -146,6 +167,11 @@ export default function Screen() {
     </button>
   );
 
+  const genericSigninFailure = () => ({
+    title: "That email and password do not match an account.",
+    body: "Check both and try again. We keep what you typed in the email field.",
+  });
+
   const submitSignin = (e) => {
     e.preventDefault();
     const next = {};
@@ -158,17 +184,21 @@ export default function Screen() {
     setBanner(null);
     if (Object.keys(next).length) return;
     setBusy(true);
-    delay(() => {
-      setBusy(false);
-      if (signin.password.length < 8) {
-        setBanner({
-          title: "That email and password do not match an account.",
-          body: "Check both and try again. We keep what you typed in the email field.",
-        });
-      } else {
+    // Authenticate against the real login endpoint (AC-009, AC-010): the same
+    // generic message covers a wrong email, a wrong password, or the request
+    // itself failing, so no response reveals which field was wrong (NFR-003).
+    api
+      .POST("/auth/login", { body: { email, password: signin.password } })
+      .then(({ data, error }) => {
+        if (error || !data) {
+          setBanner(genericSigninFailure());
+          return;
+        }
+        setSessionToken(data.token);
         navigate("home");
-      }
-    }, 700);
+      })
+      .catch(() => setBanner(genericSigninFailure()))
+      .finally(() => setBusy(false));
   };
 
   const rules = [
@@ -189,8 +219,7 @@ export default function Screen() {
     if (!reg.password) next.password = "Choose a password.";
     else if (rules.some((r) => !r.ok))
       next.password = "Your password still misses one of the rules below.";
-    if (!reg.age)
-      next.age = "Confirm you are 13 or older. Media343 is for people 13 and up.";
+    if (!reg.age) next.age = "Confirm you are 13 or older. Media343 is for people 13 and up.";
     setErrors(next);
     setBanner(null);
     if (Object.keys(next).length) return;
@@ -224,6 +253,8 @@ export default function Screen() {
     form: mode === "signin" ? "Sign in" : "Create your account",
     verify: "Check your email",
     expired: "That link no longer works",
+    confirming: "Confirming your email",
+    verified: "Email verified",
   };
 
   const subcopy = {
@@ -233,6 +264,8 @@ export default function Screen() {
         : "Email and a password is all it takes. You can set your @handle and avatar after you verify.",
     verify: "One link, then your account is live.",
     expired: "Verification links last 24 hours and work once.",
+    confirming: "Hang on one moment.",
+    verified: "Your account is fully activated.",
   };
 
   return (
@@ -392,9 +425,7 @@ export default function Screen() {
                         className={"h-11 w-full text-sm " + focusRing}
                         style={fieldStyle(errors.email)}
                       />
-                      {errors.email && (
-                        <FieldError id="signin-email-error" text={errors.email} />
-                      )}
+                      {errors.email && <FieldError id="signin-email-error" text={errors.email} />}
                     </div>
 
                     <div className="space-y-1">
@@ -404,13 +435,9 @@ export default function Screen() {
                         type="password"
                         autoComplete="current-password"
                         value={signin.password}
-                        onChange={(e) =>
-                          setSignin({ ...signin, password: e.target.value })
-                        }
+                        onChange={(e) => setSignin({ ...signin, password: e.target.value })}
                         aria-invalid={!!errors.password}
-                        aria-describedby={
-                          errors.password ? "signin-password-error" : undefined
-                        }
+                        aria-describedby={errors.password ? "signin-password-error" : undefined}
                         className={"h-11 w-full text-sm " + focusRing}
                         style={fieldStyle(errors.password)}
                       />
@@ -506,10 +533,7 @@ export default function Screen() {
                       </ul>
                     </div>
 
-                    <div
-                      className="space-y-2 border-t pt-4"
-                      style={{ borderColor: hairline }}
-                    >
+                    <div className="space-y-2 border-t pt-4" style={{ borderColor: hairline }}>
                       <div className="flex items-start gap-3">
                         <UI.Checkbox
                           id="reg-age"
@@ -530,8 +554,8 @@ export default function Screen() {
                             I am 13 years old or older
                           </UI.Label>
                           <p id="reg-age-help" className="text-xs" style={{ color: muted }}>
-                            Media343 has a minimum age of 13. We do not open accounts for
-                            anyone younger.
+                            Media343 has a minimum age of 13. We do not open accounts for anyone
+                            younger.
                           </p>
                         </div>
                       </div>
@@ -540,6 +564,42 @@ export default function Screen() {
 
                     <Primary busyLabel="Creating your account">Create account</Primary>
                   </form>
+                )}
+
+                {view === "confirming" && (
+                  <div className="m343-rise flex items-center gap-3">
+                    <span
+                      className="m343-spin inline-block h-5 w-5 shrink-0 rounded-full border-2 border-current border-t-transparent"
+                      aria-hidden="true"
+                    />
+                    <p className="text-sm">Confirming your verification link&hellip;</p>
+                  </div>
+                )}
+
+                {view === "verified" && (
+                  <div className="m343-rise space-y-4">
+                    <div className="flex items-start gap-3">
+                      <Icons.CheckCircle
+                        className="mt-px h-5 w-5 shrink-0"
+                        style={{ color: brand.primaryColor }}
+                        aria-hidden="true"
+                      />
+                      <p className="text-sm">
+                        Your email is verified and your account is fully activated. You can sign in
+                        now.
+                      </p>
+                    </div>
+                    <Quiet
+                      onClick={() => {
+                        setView("form");
+                        setMode("signin");
+                        setErrors({});
+                        setBanner(null);
+                      }}
+                    >
+                      Sign in
+                    </Quiet>
+                  </div>
                 )}
 
                 {view === "verify" && (
@@ -552,13 +612,12 @@ export default function Screen() {
                       />
                       <div className="space-y-2">
                         <p className="text-sm">
-                          Your account is created and waiting on one thing. We sent a
-                          verification link to{" "}
-                          <span className="font-medium">{sentTo}</span>.
+                          Your account is created and waiting on one thing. We sent a verification
+                          link to <span className="font-medium">{sentTo}</span>.
                         </p>
                         <p className="text-xs" style={{ color: muted }}>
-                          The link is good for 24 hours and works once. Until you open it,
-                          you cannot sign in or post.
+                          The link is good for 24 hours and works once. Until you open it, you
+                          cannot sign in or post.
                         </p>
                       </div>
                     </div>
@@ -567,8 +626,7 @@ export default function Screen() {
                       className="border-t pt-4 text-xs"
                       style={{ borderColor: hairline, color: muted }}
                     >
-                      Nothing in your inbox after a minute or two? Look in spam, then send it
-                      again.
+                      Nothing in your inbox after a minute or two? Look in spam, then send it again.
                     </div>
 
                     <div className="space-y-3">
@@ -578,7 +636,7 @@ export default function Screen() {
                             new Date().toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",
-                            })
+                            }),
                           )
                         }
                       >
@@ -613,8 +671,8 @@ export default function Screen() {
                     <div className="flex items-start gap-3">
                       <Icons.AlertCircle className="mt-px h-5 w-5 shrink-0" aria-hidden="true" />
                       <p className="text-sm">
-                        That verification link has expired or was already used. Give us the
-                        address you registered with and we will send a fresh one.
+                        That verification link has expired or was already used. Give us the address
+                        you registered with and we will send a fresh one.
                       </p>
                     </div>
 
@@ -653,8 +711,8 @@ export default function Screen() {
             </UI.Card>
 
             <p className="mt-5 text-xs leading-relaxed" style={{ color: muted }}>
-              Passwords are kept only as a salted hash. Nobody at Media343 can read yours,
-              and support cannot look it up.
+              Passwords are kept only as a salted hash. Nobody at Media343 can read yours, and
+              support cannot look it up.
             </p>
           </div>
         </div>

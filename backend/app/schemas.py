@@ -30,3 +30,9 @@ class UserRead(ApiModel):
     id: str
     email: str
     role: str
+
+
+class LogoutResponse(ApiModel):
+    """What POST /auth/logout returns once the session token has been revoked."""
+
+    success: bool = True

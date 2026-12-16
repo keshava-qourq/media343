@@ -6,6 +6,20 @@ import PostDetail from "@/screens/PostDetail";
 import Profile from "@/screens/Profile";
 import Notifications from "@/screens/Notifications";
 import Moderation from "@/screens/Moderation";
+import { api } from "@/api/client";
+import { handleSessionExpired } from "@/lib/api";
+
+// A 401 on any call but sign-in itself means the session is gone -- idle-expired or
+// revoked (AC-011, AC-012) -- so it is dropped and the user is sent back to sign in,
+// instead of an account-only screen going on showing what it last had.
+api.use({
+  onResponse({ request, response }) {
+    if (response.status === 401 && !new URL(request.url).pathname.endsWith("/auth/login")) {
+      handleSessionExpired();
+    }
+    return response;
+  },
+});
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   [

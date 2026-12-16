@@ -4,7 +4,7 @@ export const brand = {
   neutralColor: "#6b7280",
   backgroundColor: "#ffffff",
   radius: "8px",
-  fontHeading: "\"DM Sans\", sans-serif",
-  fontBody: "\"DM Sans\", sans-serif",
+  fontHeading: '"DM Sans", sans-serif',
+  fontBody: '"DM Sans", sans-serif',
   density: "comfortable",
 } as const;
