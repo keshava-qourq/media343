@@ -638,13 +638,15 @@ export default function Screen() {
                       key: "image",
                       label: "Attached image",
                       type: "select",
-                      options: [
-                        { value: "keep", label: "Keep greenhouse-wiring.jpg" },
-                        { value: "remove", label: "Remove the image" },
-                      ],
+                      options: post.image
+                        ? ["Keep " + post.image.name, "Remove the image"]
+                        : ["Remove the image"],
                     },
                   ]}
-                  defaultValues={{ body: post.body, image: "keep" }}
+                  defaultValues={{
+                    body: post.body,
+                    image: post.image ? "Keep " + post.image.name : "Remove the image",
+                  }}
                   submitLabel="Save changes"
                   successMessage="Post updated."
                   onSubmit={(v) => {
@@ -652,7 +654,7 @@ export default function Screen() {
                       ...post,
                       body: v.body,
                       edited: true,
-                      image: v.image === "remove" ? null : post.image,
+                      image: v.image === "Remove the image" ? null : post.image,
                     });
                     setPanel(null);
                     setNotice("Post updated. It shows as edited wherever it appears.");

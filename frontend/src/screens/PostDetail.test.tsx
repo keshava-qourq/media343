@@ -1,0 +1,72 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/navigate", () => ({
+  useNavigate: () => vi.fn(),
+}));
+
+import Screen from "./PostDetail";
+
+function renderScreen() {
+  render(
+    <MemoryRouter initialEntries={["/post-detail"]}>
+      <Screen />
+    </MemoryRouter>,
+  );
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("PostDetail screen", () => {
+  it("[AC-023] edits the post text and marks it as edited after saving within the limits", async () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+    const textarea = screen.getByLabelText("Post text *");
+    fireEvent.change(textarea, {
+      target: { value: "Updated: the pump now shuts itself off reliably." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(
+      await screen.findByText("Post updated. It shows as edited wherever it appears."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Updated: the pump now shuts itself off reliably."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Edited")).toBeInTheDocument();
+  });
+
+  it("[AC-023] lets the author remove the attached image while saving the edit", async () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Attached image"), {
+      target: { value: "Remove the image" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await screen.findByText("Post updated. It shows as edited wherever it appears.");
+    expect(screen.queryByText("greenhouse-wiring.jpg")).not.toBeInTheDocument();
+  });
+
+  it("[AC-024] shows the edit option to the author", () => {
+    renderScreen();
+
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+  });
+
+  it("[AC-024] hides the edit option when viewing a post authored by someone else", () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Viewing as the author" }));
+
+    expect(screen.getByRole("button", { name: "Viewing as a reader" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Edit your post" })).not.toBeInTheDocument();
+  });
+});
