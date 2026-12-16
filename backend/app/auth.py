@@ -30,8 +30,8 @@ from sqlalchemy.orm import Session
 
 from app.api_model import ApiModel
 from app.database import get_db
-from app.errors import INVALID_CREDENTIALS, NOT_AUTHENTICATED
-from app.models import STATUS_ACTIVE, User, UserSession
+from app.errors import ACCOUNT_NOT_VERIFIED, INVALID_CREDENTIALS, NOT_AUTHENTICATED
+from app.models import STATUS_ACTIVE, STATUS_BANNED, STATUS_SUSPENDED, User, UserSession
 
 ADMIN_ROLE = "admin"
 USER_ROLE = "user"
@@ -62,6 +62,12 @@ class CurrentUser(ApiModel):
     id: str
     email: str
     role: str
+    # US-002 (AC-005): the age self-attestation recorded at registration.
+    age_confirmed: bool
+    # US-003 (AC-007): whether the account has opened its verification link yet.
+    verified: bool
+    # Derived from `status`: false once an administrator suspends or bans the account.
+    active: bool
 
 
 def hash_password(password: str) -> str:
@@ -80,16 +86,50 @@ def find_user(session: Session, email: str) -> User | None:
 
 
 def ensure_user(
-    session: Session, *, email: str, password: str, role: str, status: str = STATUS_ACTIVE
+    session: Session,
+    *,
+    email: str,
+    password: str,
+    role: str,
+    status: str = STATUS_ACTIVE,
+    verified: bool | None = None,
+    suspended: bool = False,
+    banned: bool = False,
 ) -> bool:
-    """Create the user unless one with this email exists. True when it was created."""
-    if find_user(session, email) is not None:
+    """Create the user unless one with this email exists. True when it was created.
+
+    `verified=False` sets up an account that has not opened its verification link yet
+    (US-003, AC-007). `suspended=True`/`banned=True` set the account's restricted status
+    the same way an administrator would (US-004, AC-010/AC-011) -- there is no such
+    endpoint in the API spec to call instead -- and take priority over `status`.
+
+    Calling this a second time for an email that already exists never recreates the
+    account or touches its password, but it does move it into any restriction or
+    verification state named here, leaving anything not named as it was. That is how a
+    test moves an account that already holds a session into a restricted state after
+    the fact (TC-018, TC-019), the way an administrator's action would.
+    """
+    resolved_status = STATUS_BANNED if banned else STATUS_SUSPENDED if suspended else status
+
+    existing = find_user(session, email)
+    if existing is not None:
+        if suspended or banned:
+            existing.status = resolved_status
+        if verified is not None:
+            existing.verified = verified
+        session.flush()
         return False
+
     values: dict[str, Any] = {
         "email": email,
         "password_hash": hash_password(password),
         "role": role,
-        "status": status,
+        "status": resolved_status,
+        "verified": True if verified is None else verified,
+        # Every account this helper creates stands in for one made through
+        # registration, which requires the age self-attestation checkbox (AC-005): an
+        # attempt made without it never creates an account at all.
+        "age_confirmed": True,
     }
     if _KEY_COLUMN.type.python_type is str:
         values[_KEY] = str(uuid4())
@@ -199,9 +239,21 @@ def login(body: LoginRequest, session: Annotated[Session, Depends(get_db)]) -> L
         # account are all refused with the same message, so none can be told apart.
         status_code, message = INVALID_CREDENTIALS
         raise HTTPException(status_code, message)
+    if not user.verified:
+        # AC-007: unlike the refusals above, this one is allowed -- and meant -- to say
+        # why, so the user knows to go open the verification link.
+        status_code, message = ACCOUNT_NOT_VERIFIED
+        raise HTTPException(status_code, message)
     return LoginResponse(token=create_session(session, user))
 
 
 @router.get("/me")
 def me(user: Annotated[User, Depends(current_user)]) -> CurrentUser:
-    return CurrentUser(id=str(getattr(user, _KEY)), email=user.email, role=user.role)
+    return CurrentUser(
+        id=str(getattr(user, _KEY)),
+        email=user.email,
+        role=user.role,
+        age_confirmed=user.age_confirmed,
+        verified=user.verified,
+        active=user.status == STATUS_ACTIVE,
+    )

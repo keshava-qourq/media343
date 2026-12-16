@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -23,6 +23,19 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(50), nullable=False)
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default=STATUS_ACTIVE, server_default=STATUS_ACTIVE
+    )
+    # US-003 (AC-007): whether this account has opened its verification link yet; an
+    # unverified account cannot sign in. Defaults true so an account made without
+    # stating otherwise keeps working exactly as it did before this column existed.
+    verified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    # US-002 (AC-005): the registration form's age self-attestation. Every account this
+    # application creates was registered with that checkbox confirmed -- an attempt made
+    # with it unchecked is blocked before an account is ever created -- so this is always
+    # true for a row that exists.
+    age_confirmed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
     )
 
 
