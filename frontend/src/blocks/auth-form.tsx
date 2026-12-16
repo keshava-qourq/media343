@@ -33,6 +33,7 @@ export interface AuthValues {
   password?: string;
   code?: string;
   consent?: boolean;
+  ageConfirmed?: boolean;
 }
 
 export interface AuthFormProps {
@@ -53,6 +54,9 @@ const SCHEMAS: Record<AuthMode, z.ZodTypeAny> = {
     email,
     password: passwordRule,
     consent: z.literal(true, { errorMap: () => ({ message: "Accept the terms to continue." }) }),
+    ageConfirmed: z.literal(true, {
+      errorMap: () => ({ message: "Confirm you are 13 or older to continue." }),
+    }),
   }),
   reset: z.object({ email }),
   code: z.object({ code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code.") }),
@@ -87,7 +91,14 @@ export function AuthForm({
   const form = useForm<AuthValues>({
     // The schema follows the mode; react-hook-form reads the newest resolver on each submit.
     resolver: mode === "done" ? undefined : zodResolver(SCHEMAS[mode]),
-    defaultValues: { name: "", email: "", password: "", code: "", consent: false },
+    defaultValues: {
+      name: "",
+      email: "",
+      password: "",
+      code: "",
+      consent: false,
+      ageConfirmed: false,
+    },
   });
   const errors: FieldErrors<AuthValues> = form.formState.errors;
   const busy = form.formState.isSubmitting;
@@ -139,6 +150,7 @@ export function AuthForm({
   };
 
   const consentError = errors.consent?.message;
+  const ageError = errors.ageConfirmed?.message;
   return (
     <div data-slot="root" className={cls("root")}>
       <h2 data-slot="title" className={cls("title")}>
@@ -172,6 +184,25 @@ export function AuthForm({
                 autoComplete: "one-time-code",
               })
             : null}
+          {mode === "register" ? (
+            <div data-slot="field" className={cls("field")}>
+              <label htmlFor={`${uid}-age`} data-slot="label" className={cls("label")}>
+                <input
+                  id={`${uid}-age`}
+                  type="checkbox"
+                  aria-invalid={Boolean(ageError)}
+                  aria-describedby={ageError ? `${uid}-age-error` : undefined}
+                  {...form.register("ageConfirmed")}
+                />{" "}
+                I am 13 years old or older.
+              </label>
+              {ageError ? (
+                <p id={`${uid}-age-error`} role="alert" data-slot="error" className={cls("error")}>
+                  {ageError}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           {mode === "register" ? (
             <div data-slot="field" className={cls("field")}>
               <label htmlFor={`${uid}-consent`} data-slot="label" className={cls("label")}>
