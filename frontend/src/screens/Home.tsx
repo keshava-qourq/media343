@@ -16,6 +16,15 @@ const { Search, X, Home, Clock, Upload, ArrowLeft, AlertCircle, CheckCircle } = 
 
 const ME = { name: "Hannah Vogel", handle: "hvogel" };
 const LIMIT = 280;
+// Allowed post image types and size mirror the avatar upload limits (AC-021, AC-022):
+// video attachments are not offered in this version.
+const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+const formatBytes = (bytes) =>
+  bytes >= 1024 * 1024
+    ? (bytes / (1024 * 1024)).toFixed(1) + " MB"
+    : Math.max(1, Math.round(bytes / 1024)) + " KB";
 
 const POSTS = [
   {
@@ -177,6 +186,31 @@ export default function Screen() {
   const [feedState, setFeedState] = React.useState("stale");
   const [tries, setTries] = React.useState(0);
   const [confirmOut, setConfirmOut] = React.useState(false);
+  const fileInputRef = React.useRef(null);
+
+  const handleFile = (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      setErr("Images must be a PNG, JPEG or WebP file.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setErr("Images must be at most 5MB. Trim it to post.");
+      return;
+    }
+    setErr("");
+    const reader = new FileReader();
+    reader.onload = () => {
+      setImg({
+        name: file.name,
+        size: formatBytes(file.size),
+        previewUrl: String(reader.result || ""),
+      });
+    };
+    reader.readAsDataURL(file);
+  };
 
   const signOut = () => {
     // Revoke the session token (AC-011) and clear it locally either way, so a
@@ -228,7 +262,8 @@ export default function Screen() {
         time: "Just now",
         text: text,
         image: img ? img.name : null,
-        imageAlt: img ? "Your upload, stored in Media343 media storage." : null,
+        imageSrc: img ? img.previewUrl : null,
+        imageAlt: img ? "Image attached by @" + ME.handle + ", stored in Amazon S3." : null,
         likes: 0,
         comments: 0,
         reposts: 0,
@@ -383,13 +418,17 @@ export default function Screen() {
             className="mt-3 overflow-hidden rounded-xl border"
             style={{ borderColor: t.hair }}
           >
-            <div
-              className="flex h-32 items-center justify-center gap-2"
-              style={{ backgroundColor: t.tint, color: t.muted }}
-            >
-              <Upload size={16} aria-hidden="true" />
-              <span className="text-xs">{p.image}</span>
-            </div>
+            {p.imageSrc ? (
+              <img src={p.imageSrc} alt={p.imageAlt} className="w-full h-auto" />
+            ) : (
+              <div
+                className="flex h-32 items-center justify-center gap-2"
+                style={{ backgroundColor: t.tint, color: t.muted }}
+              >
+                <Upload size={16} aria-hidden="true" />
+                <span className="text-xs">{p.image}</span>
+              </div>
+            )}
             <figcaption className="px-4 py-2 text-xs" style={{ color: t.muted }}>
               {p.imageAlt}
             </figcaption>
@@ -584,6 +623,15 @@ export default function Screen() {
               </p>
             ) : null}
 
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              aria-label="Attach image"
+              onChange={handleFile}
+            />
+
             {err ? (
               <p
                 role="alert"
@@ -602,7 +650,7 @@ export default function Screen() {
                 className={ring}
                 style={ringStyle}
                 disabled={!!img}
-                onClick={() => setImg({ name: "harbour-frost.jpg", size: "1.2 MB" })}
+                onClick={() => fileInputRef.current && fileInputRef.current.click()}
               >
                 <Upload size={14} aria-hidden="true" /> Attach image
               </Button>
