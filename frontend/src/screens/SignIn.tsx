@@ -7,7 +7,6 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Check } = Icons;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -70,15 +69,10 @@ export default function Screen() {
     transition: "border-color 150ms " + EASE,
   });
 
-  const focusRing =
-    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
+  const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
 
   const FieldError = ({ id, text }) => (
-    <p
-      id={id}
-      className="flex items-start gap-2 text-xs"
-      style={{ color: brand.accentColor }}
-    >
+    <p id={id} className="flex items-start gap-2 text-xs" style={{ color: brand.accentColor }}>
       <Icons.AlertCircle className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
       <span>{text}</span>
     </p>
@@ -189,8 +183,7 @@ export default function Screen() {
     if (!reg.password) next.password = "Choose a password.";
     else if (rules.some((r) => !r.ok))
       next.password = "Your password still misses one of the rules below.";
-    if (!reg.age)
-      next.age = "Confirm you are 13 or older. Media343 is for people 13 and up.";
+    if (!reg.age) next.age = "Confirm you are 13 or older. Media343 is for people 13 and up.";
     setErrors(next);
     setBanner(null);
     if (Object.keys(next).length) return;
@@ -392,9 +385,7 @@ export default function Screen() {
                         className={"h-11 w-full text-sm " + focusRing}
                         style={fieldStyle(errors.email)}
                       />
-                      {errors.email && (
-                        <FieldError id="signin-email-error" text={errors.email} />
-                      )}
+                      {errors.email && <FieldError id="signin-email-error" text={errors.email} />}
                     </div>
 
                     <div className="space-y-1">
@@ -404,13 +395,9 @@ export default function Screen() {
                         type="password"
                         autoComplete="current-password"
                         value={signin.password}
-                        onChange={(e) =>
-                          setSignin({ ...signin, password: e.target.value })
-                        }
+                        onChange={(e) => setSignin({ ...signin, password: e.target.value })}
                         aria-invalid={!!errors.password}
-                        aria-describedby={
-                          errors.password ? "signin-password-error" : undefined
-                        }
+                        aria-describedby={errors.password ? "signin-password-error" : undefined}
                         className={"h-11 w-full text-sm " + focusRing}
                         style={fieldStyle(errors.password)}
                       />
@@ -506,10 +493,7 @@ export default function Screen() {
                       </ul>
                     </div>
 
-                    <div
-                      className="space-y-2 border-t pt-4"
-                      style={{ borderColor: hairline }}
-                    >
+                    <div className="space-y-2 border-t pt-4" style={{ borderColor: hairline }}>
                       <div className="flex items-start gap-3">
                         <UI.Checkbox
                           id="reg-age"
@@ -530,8 +514,8 @@ export default function Screen() {
                             I am 13 years old or older
                           </UI.Label>
                           <p id="reg-age-help" className="text-xs" style={{ color: muted }}>
-                            Media343 has a minimum age of 13. We do not open accounts for
-                            anyone younger.
+                            Media343 has a minimum age of 13. We do not open accounts for anyone
+                            younger.
                           </p>
                         </div>
                       </div>
@@ -552,13 +536,12 @@ export default function Screen() {
                       />
                       <div className="space-y-2">
                         <p className="text-sm">
-                          Your account is created and waiting on one thing. We sent a
-                          verification link to{" "}
-                          <span className="font-medium">{sentTo}</span>.
+                          Your account is created and waiting on one thing. We sent a verification
+                          link to <span className="font-medium">{sentTo}</span>.
                         </p>
                         <p className="text-xs" style={{ color: muted }}>
-                          The link is good for 24 hours and works once. Until you open it,
-                          you cannot sign in or post.
+                          The link is good for 24 hours and works once. Until you open it, you
+                          cannot sign in or post.
                         </p>
                       </div>
                     </div>
@@ -567,8 +550,7 @@ export default function Screen() {
                       className="border-t pt-4 text-xs"
                       style={{ borderColor: hairline, color: muted }}
                     >
-                      Nothing in your inbox after a minute or two? Look in spam, then send it
-                      again.
+                      Nothing in your inbox after a minute or two? Look in spam, then send it again.
                     </div>
 
                     <div className="space-y-3">
@@ -578,7 +560,7 @@ export default function Screen() {
                             new Date().toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",
-                            })
+                            }),
                           )
                         }
                       >
@@ -613,8 +595,8 @@ export default function Screen() {
                     <div className="flex items-start gap-3">
                       <Icons.AlertCircle className="mt-px h-5 w-5 shrink-0" aria-hidden="true" />
                       <p className="text-sm">
-                        That verification link has expired or was already used. Give us the
-                        address you registered with and we will send a fresh one.
+                        That verification link has expired or was already used. Give us the address
+                        you registered with and we will send a fresh one.
                       </p>
                     </div>
 
@@ -653,8 +635,8 @@ export default function Screen() {
             </UI.Card>
 
             <p className="mt-5 text-xs leading-relaxed" style={{ color: muted }}>
-              Passwords are kept only as a salted hash. Nobody at Media343 can read yours,
-              and support cannot look it up.
+              Passwords are kept only as a salted hash. Nobody at Media343 can read yours, and
+              support cannot look it up.
             </p>
           </div>
         </div>
