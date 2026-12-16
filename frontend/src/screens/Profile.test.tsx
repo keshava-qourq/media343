@@ -214,4 +214,66 @@ describe("Profile settings screen", () => {
       screen.getByText("You can't follow, reply to or report @zaraultra: they have blocked you."),
     ).toBeInTheDocument();
   });
+
+  it("[AC-025] deletes my own post after confirming, removing it from my profile", async () => {
+    getMock.mockResolvedValue({ data: undefined, error: undefined });
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+    await screen.findByText(
+      "Shipped the handle rename flow this morning. Three people had already taken @miranda. Fair enough.",
+    );
+
+    const deleteButtons = screen.getAllByRole("button", { name: /Delete/ });
+    fireEvent.click(deleteButtons[0]);
+
+    expect(screen.getByRole("alertdialog", { name: "Confirm delete post" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Delete this post? It goes from your profile, every feed and search, along with its likes and reposts.",
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete post" }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText(
+          "Shipped the handle rename flow this morning. Three people had already taken @miranda. Fair enough.",
+        ),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("[AC-025] keeps my post when the deletion is cancelled", async () => {
+    getMock.mockResolvedValue({ data: undefined, error: undefined });
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
+    await screen.findByText(
+      "Shipped the handle rename flow this morning. Three people had already taken @miranda. Fair enough.",
+    );
+
+    const deleteButtons = screen.getAllByRole("button", { name: /Delete/ });
+    fireEvent.click(deleteButtons[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Keep post" }));
+
+    expect(
+      screen.queryByRole("alertdialog", { name: "Confirm delete post" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Shipped the handle rename flow this morning. Three people had already taken @miranda. Fair enough.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-026] shows no delete option on posts authored by someone else", async () => {
+    getMock.mockResolvedValue({ data: undefined, error: undefined });
+    renderScreen();
+
+    await screen.findByText(/Repainted the Line 11 night map/);
+
+    expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+  });
 });

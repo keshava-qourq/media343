@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -68,5 +68,50 @@ describe("PostDetail screen", () => {
     expect(screen.getByRole("button", { name: "Viewing as a reader" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Edit your post" })).not.toBeInTheDocument();
+  });
+
+  it("[AC-025] deletes the post after confirming, removing it from profile, feeds and search along with its likes and reposts", async () => {
+    renderScreen();
+
+    const article = screen.getByRole("article", { name: "Post by Leila Okonkwo" });
+    fireEvent.click(within(article).getByRole("button", { name: "Delete" }));
+
+    expect(screen.getByRole("group", { name: "Confirm deleting this post" })).toBeInTheDocument();
+    expect(screen.getByText("Delete this post?")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "It comes off your profile, out of every feed and out of search, along with its 142 likes and 18 reposts. This cannot be undone.",
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete post" }));
+
+    expect(await screen.findByText("Post deleted")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "It is off your profile, out of every feed and out of search, along with its 142 likes and 18 reposts. The replies went with it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-025] keeps the post when the deletion is cancelled", () => {
+    renderScreen();
+
+    const article = screen.getByRole("article", { name: "Post by Leila Okonkwo" });
+    fireEvent.click(within(article).getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep post" }));
+
+    expect(screen.queryByText("Delete this post?")).not.toBeInTheDocument();
+    expect(screen.queryByText("Post deleted")).not.toBeInTheDocument();
+  });
+
+  it("[AC-026] shows no delete option when viewing a post authored by someone else", () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Viewing as the author" }));
+
+    expect(screen.getByRole("button", { name: "Viewing as a reader" })).toBeInTheDocument();
+    const article = screen.getByRole("article", { name: "Post by Leila Okonkwo" });
+    expect(within(article).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 });
