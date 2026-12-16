@@ -36,7 +36,7 @@ from app.models import STATUS_ACTIVE, STATUS_BANNED, STATUS_SUSPENDED, User, Use
 ADMIN_ROLE = "admin"
 USER_ROLE = "user"
 
-IDLE_TIMEOUT = timedelta(minutes=int(os.getenv("SESSION_IDLE_MINUTES", "30")))
+IDLE_TIMEOUT = timedelta(minutes=int(os.getenv("SESSION_IDLE_MINUTES", "15")))
 
 _bearer = HTTPBearer(auto_error=False)
 # The users table may come from the approved data model, so its key is read, not assumed:
