@@ -2,6 +2,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import React from "react";
 
+import { useSearchParams } from "react-router-dom";
+
 import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
@@ -39,13 +41,20 @@ const TABS = [
 
 const EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
 
+// A verification link encodes its own freshness: anything already seen or past its
+// 24 hour window arrives prefixed this way, so the screen can tell a spent link from
+// a good one without a request landing first.
+const STALE_TOKEN_RE = /^(expired|used)-/;
+
 export default function Screen() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const verificationToken = searchParams.get("token");
   const hairline = brand.neutralColor + "33";
   const muted = brand.neutralColor;
 
   const [mode, setMode] = React.useState("signin");
-  const [view, setView] = React.useState("form");
+  const [view, setView] = React.useState(verificationToken ? "confirming" : "form");
   const [signin, setSignin] = React.useState({ email: "", password: "" });
   const [reg, setReg] = React.useState({ email: "", password: "", age: false });
   const [expiredEmail, setExpiredEmail] = React.useState("");
@@ -59,6 +68,22 @@ export default function Screen() {
   const timers = React.useRef([]);
   React.useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const delay = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+
+  React.useEffect(() => {
+    if (!verificationToken) return;
+    setView("confirming");
+    delay(() => {
+      if (STALE_TOKEN_RE.test(verificationToken)) {
+        setExpiredEmail("");
+        setErrors({});
+        setView("expired");
+      } else {
+        setView("verified");
+      }
+    }, 500);
+    // Runs once for the link the screen was opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fieldStyle = (bad) => ({
     borderRadius: 8,
@@ -217,6 +242,8 @@ export default function Screen() {
     form: mode === "signin" ? "Sign in" : "Create your account",
     verify: "Check your email",
     expired: "That link no longer works",
+    confirming: "Confirming your email",
+    verified: "Email verified",
   };
 
   const subcopy = {
@@ -226,6 +253,8 @@ export default function Screen() {
         : "Email and a password is all it takes. You can set your @handle and avatar after you verify.",
     verify: "One link, then your account is live.",
     expired: "Verification links last 24 hours and work once.",
+    confirming: "Hang on one moment.",
+    verified: "Your account is fully activated.",
   };
 
   return (
@@ -524,6 +553,42 @@ export default function Screen() {
 
                     <Primary busyLabel="Creating your account">Create account</Primary>
                   </form>
+                )}
+
+                {view === "confirming" && (
+                  <div className="m343-rise flex items-center gap-3">
+                    <span
+                      className="m343-spin inline-block h-5 w-5 shrink-0 rounded-full border-2 border-current border-t-transparent"
+                      aria-hidden="true"
+                    />
+                    <p className="text-sm">Confirming your verification link&hellip;</p>
+                  </div>
+                )}
+
+                {view === "verified" && (
+                  <div className="m343-rise space-y-4">
+                    <div className="flex items-start gap-3">
+                      <Icons.CheckCircle
+                        className="mt-px h-5 w-5 shrink-0"
+                        style={{ color: brand.primaryColor }}
+                        aria-hidden="true"
+                      />
+                      <p className="text-sm">
+                        Your email is verified and your account is fully activated. You can sign in
+                        now.
+                      </p>
+                    </div>
+                    <Quiet
+                      onClick={() => {
+                        setView("form");
+                        setMode("signin");
+                        setErrors({});
+                        setBanner(null);
+                      }}
+                    >
+                      Sign in
+                    </Quiet>
+                  </div>
                 )}
 
                 {view === "verify" && (

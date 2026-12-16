@@ -18,6 +18,8 @@ export interface AuthPageProps {
   providers?: string[];
   requireMfa?: boolean;
   allowRegister?: boolean;
+  /** The token from an opened email verification link, if this render is that link. */
+  verificationToken?: string;
   homeRoute?: string;
   skin?: Skin;
   navigate?: Navigate;
@@ -29,6 +31,7 @@ export function AuthPage({
   providers = [],
   requireMfa = true,
   allowRegister = true,
+  verificationToken,
   homeRoute,
   skin,
   navigate,
@@ -50,6 +53,7 @@ export function AuthPage({
           providers={providers}
           requireMfa={requireMfa}
           allowRegister={allowRegister}
+          verificationToken={verificationToken}
           onDone={() => {
             if (homeRoute && navigate) navigate(homeRoute);
           }}

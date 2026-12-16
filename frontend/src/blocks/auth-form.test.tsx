@@ -49,3 +49,50 @@ describe("AuthForm registration: age self-attestation", () => {
     );
   });
 });
+
+describe("AuthForm: email verification link", () => {
+  it("[AC-007] marks the account verified and offers to continue to sign in", async () => {
+    render(<AuthForm requireMfa={false} verificationToken={crypto.randomUUID()} />);
+
+    expect(await screen.findByRole("heading", { name: "Email verified" })).toBeInTheDocument();
+    expect(screen.getByText("Your email is verified. You can sign in now.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue to sign in" }));
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("[AC-008] tells the user an expired link is no longer valid and offers a resend", async () => {
+    const onSubmit = vi.fn();
+    render(
+      <AuthForm
+        requireMfa={false}
+        onSubmit={onSubmit}
+        verificationToken={`expired-${crypto.randomUUID()}`}
+      />,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "That link no longer works" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "That verification link has expired or was already used. Give us the address you registered with and we will send a fresh one.",
+      ),
+    ).toBeInTheDocument();
+
+    const email = `again.${crypto.randomUUID()}@example.com`;
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+    fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(onSubmit).toHaveBeenCalledWith("reset", { email });
+  });
+
+  it("[AC-008] tells the user an already-used link is no longer valid", async () => {
+    render(<AuthForm requireMfa={false} verificationToken={`used-${crypto.randomUUID()}`} />);
+
+    expect(
+      await screen.findByRole("heading", { name: "That link no longer works" }),
+    ).toBeInTheDocument();
+  });
+});

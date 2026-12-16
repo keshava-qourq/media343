@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Screen from "./SignIn";
 
-function renderScreen() {
+function renderScreen(initialPath = "/sign-in") {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialPath]}>
       <Screen />
     </MemoryRouter>,
   );
@@ -133,5 +133,71 @@ describe("Sign in / Create account: create-account form", () => {
     expect(
       screen.getByText("Confirm you are 13 or older. Media343 is for people 13 and up."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Sign in / Create account: email verification link", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("[AC-007] marks the account verified and offers sign in when the link is valid and unexpired", async () => {
+    const token = crypto.randomUUID();
+    renderScreen(`/sign-in?token=${token}`);
+
+    expect(screen.getByText("Confirming your verification link…")).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+
+    expect(screen.getByText("Email verified")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Your email is verified and your account is fully activated. You can sign in now.",
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("[AC-008] tells the user an expired link is no longer valid and offers a resend", async () => {
+    renderScreen(`/sign-in?token=expired-${crypto.randomUUID()}`);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+
+    expect(screen.getByText("That link no longer works")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "That verification link has expired or was already used. Give us the address you registered with and we will send a fresh one.",
+      ),
+    ).toBeInTheDocument();
+
+    const email = `again.${crypto.randomUUID()}@example.com`;
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+    fireEvent.click(screen.getByRole("button", { name: "Send a new link" }));
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+
+    expect(screen.getByText("Check your email")).toBeInTheDocument();
+  });
+
+  it("[AC-008] tells the user an already-used link is no longer valid", async () => {
+    renderScreen(`/sign-in?token=used-${crypto.randomUUID()}`);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+
+    expect(screen.getByText("That link no longer works")).toBeInTheDocument();
   });
 });

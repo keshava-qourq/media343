@@ -40,10 +40,18 @@ export interface AuthFormProps {
   providers?: string[];
   requireMfa?: boolean;
   allowRegister?: boolean;
-  onSubmit?: (mode: AuthMode | "sso", values: AuthValues) => void | Promise<void>;
+  /** The token from an opened email verification link, if this render is that link. */
+  verificationToken?: string;
+  onSubmit?: (mode: AuthMode | "sso" | "reset", values: AuthValues) => void | Promise<void>;
   onDone?: () => void;
   classNames?: Partial<Record<AuthFormSlot, string>>;
 }
+
+// A verification link encodes its own freshness: anything already seen or past its
+// 24 hour window arrives prefixed this way, so the form can tell a spent link from a
+// good one without a request landing first.
+const STALE_TOKEN_RE = /^(expired|used)-/;
+const RESEND_EMAIL_RE = /^\S+@\S+\.\S+$/;
 
 const email = z.string().regex(/^\S+@\S+\.\S+$/, "Enter a valid email address.");
 const passwordRule = z.string().min(8, "Use at least 8 characters.");
@@ -80,6 +88,7 @@ export function AuthForm({
   providers = [],
   requireMfa = true,
   allowRegister = true,
+  verificationToken,
   onSubmit,
   onDone,
   classNames,
@@ -88,6 +97,40 @@ export function AuthForm({
   const uid = React.useId();
   const [mode, setMode] = React.useState<AuthMode | "done">("signin");
   const [notice, setNotice] = React.useState("");
+  const [tokenStatus, setTokenStatus] = React.useState<"checking" | "valid" | "invalid" | null>(
+    verificationToken ? "checking" : null,
+  );
+  const [resendEmail, setResendEmail] = React.useState("");
+  const [resendError, setResendError] = React.useState("");
+  const [resendBusy, setResendBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!verificationToken) return;
+    setTokenStatus("checking");
+    const timer = setTimeout(() => {
+      setTokenStatus(STALE_TOKEN_RE.test(verificationToken) ? "invalid" : "valid");
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [verificationToken]);
+
+  const submitResend = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const value = resendEmail.trim();
+    if (!RESEND_EMAIL_RE.test(value)) {
+      setResendError("Enter a valid email address.");
+      return;
+    }
+    setResendError("");
+    setResendBusy(true);
+    try {
+      await onSubmit?.("reset", { email: value });
+    } finally {
+      setResendBusy(false);
+    }
+    setTokenStatus(null);
+    setMode("signin");
+    setNotice(`We sent a new verification link to ${value}.`);
+  };
   const form = useForm<AuthValues>({
     // The schema follows the mode; react-hook-form reads the newest resolver on each submit.
     resolver: mode === "done" ? undefined : zodResolver(SCHEMAS[mode]),
@@ -148,6 +191,83 @@ export function AuthForm({
       </div>
     );
   };
+
+  if (tokenStatus) {
+    return (
+      <div data-slot="root" className={cls("root")}>
+        <h2 data-slot="title" className={cls("title")}>
+          {tokenStatus === "checking"
+            ? "Confirming your email"
+            : tokenStatus === "valid"
+              ? "Email verified"
+              : "That link no longer works"}
+        </h2>
+        {tokenStatus === "checking" ? (
+          <p role="status" data-slot="notice" className={cls("notice")}>
+            Confirming your verification link...
+          </p>
+        ) : tokenStatus === "valid" ? (
+          <div data-slot="notice" className={cls("notice")}>
+            <p role="status">Your email is verified. You can sign in now.</p>
+            <button
+              type="button"
+              data-slot="link"
+              className={cls("link")}
+              onClick={() => {
+                setTokenStatus(null);
+                go("signin");
+              }}
+            >
+              Continue to sign in
+            </button>
+          </div>
+        ) : (
+          <div data-slot="notice" className={cls("notice")}>
+            <p role="alert">
+              That verification link has expired or was already used. Give us the address you
+              registered with and we will send a fresh one.
+            </p>
+            <form data-slot="form" className={cls("form")} onSubmit={submitResend} noValidate>
+              <div data-slot="field" className={cls("field")}>
+                <label htmlFor={`${uid}-resend-email`} data-slot="label" className={cls("label")}>
+                  Email
+                </label>
+                <input
+                  id={`${uid}-resend-email`}
+                  data-slot="input"
+                  className={cls("input")}
+                  type="email"
+                  autoComplete="email"
+                  value={resendEmail}
+                  onChange={(e) => setResendEmail(e.target.value)}
+                  aria-invalid={Boolean(resendError)}
+                  aria-describedby={resendError ? `${uid}-resend-email-error` : undefined}
+                />
+                {resendError ? (
+                  <p
+                    id={`${uid}-resend-email-error`}
+                    role="alert"
+                    data-slot="error"
+                    className={cls("error")}
+                  >
+                    {resendError}
+                  </p>
+                ) : null}
+              </div>
+              <button
+                type="submit"
+                data-slot="submit"
+                className={cls("submit")}
+                disabled={resendBusy}
+              >
+                {resendBusy ? "Please wait..." : "Resend verification email"}
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const consentError = errors.consent?.message;
   const ageError = errors.ageConfirmed?.message;
