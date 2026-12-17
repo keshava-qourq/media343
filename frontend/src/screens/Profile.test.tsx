@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -300,6 +300,41 @@ describe("Profile settings screen", () => {
         "Shipped the handle rename flow this morning. Three people had already taken @miranda. Fair enough.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("[AC-037] liking a post increases its like count and records my like", async () => {
+    getMock.mockResolvedValue({ data: undefined, error: undefined });
+    renderScreen();
+
+    const text = await screen.findByText(/Repainted the Line 11 night map/);
+    const item = text.closest("li") as HTMLElement;
+    const likeButton = within(item).getAllByRole("button")[0];
+    expect(likeButton).toHaveTextContent("86");
+    expect(likeButton).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(likeButton);
+
+    expect(likeButton).toHaveTextContent("87");
+    expect(likeButton).toHaveTextContent("Liked");
+    expect(likeButton).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("[AC-038] removing my like decreases the like count and removes my like", async () => {
+    getMock.mockResolvedValue({ data: undefined, error: undefined });
+    renderScreen();
+
+    const text = await screen.findByText(/Platform signage at Leipzig Hbf/);
+    const item = text.closest("li") as HTMLElement;
+    const likeButton = within(item).getAllByRole("button")[0];
+    expect(likeButton).toHaveTextContent("44");
+    expect(likeButton).toHaveTextContent("Liked");
+    expect(likeButton).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(likeButton);
+
+    expect(likeButton).toHaveTextContent("43");
+    expect(likeButton).not.toHaveTextContent("Liked");
+    expect(likeButton).toHaveAttribute("aria-pressed", "false");
   });
 
   it("[AC-026] shows no delete option on posts authored by someone else", async () => {

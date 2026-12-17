@@ -119,6 +119,32 @@ describe("PostDetail screen", () => {
     expect(screen.queryByText("Post deleted")).not.toBeInTheDocument();
   });
 
+  it("[AC-037] liking the post increases the like count, records my like and notifies the author", () => {
+    renderScreen();
+
+    expect(screen.getByText("142 likes")).toBeInTheDocument();
+    const likeButton = screen.getByRole("button", { name: "Like" });
+
+    fireEvent.click(likeButton);
+
+    expect(screen.getByText("143 likes")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Liked" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Liked. Leila will see it in her notifications.")).toBeInTheDocument();
+  });
+
+  it("[AC-038] removing my like decreases the like count and removes my like", () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Like" }));
+    expect(screen.getByText("143 likes")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Liked" }));
+
+    expect(screen.getByText("142 likes")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Like" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Like removed.")).toBeInTheDocument();
+  });
+
   it("[AC-026] shows no delete option when viewing a post authored by someone else", () => {
     renderScreen();
 

@@ -255,6 +255,37 @@ describe("Home screen composer", () => {
     expect(screen.getByRole("button", { name: "Follow Elena Fischer" })).toBeInTheDocument();
   });
 
+  it("[AC-037] liking a post increases its like count and records my like", () => {
+    renderScreen();
+
+    const likeButton = screen.getByRole("button", { name: "Like post by Tomas Lindqvist" });
+    expect(screen.getByText("Like 42")).toBeInTheDocument();
+
+    fireEvent.click(likeButton);
+
+    expect(screen.getByText("Liked 43")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Remove your like from post by Tomas Lindqvist" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("[AC-038] removing my like decreases the like count and removes my like", () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Like post by Tomas Lindqvist" }));
+    expect(screen.getByText("Liked 43")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove your like from post by Tomas Lindqvist" }),
+    );
+
+    expect(screen.getByText("Like 42")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Like post by Tomas Lindqvist" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
   it("[AC-036] shows a clear no-results message when my search matches nothing", () => {
     renderScreen();
 
