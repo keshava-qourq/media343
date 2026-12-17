@@ -6,6 +6,7 @@ import PostDetail from "@/screens/PostDetail";
 import Profile from "@/screens/Profile";
 import Notifications from "@/screens/Notifications";
 import Moderation from "@/screens/Moderation";
+import Hashtag from "@/screens/Hashtag";
 import { api } from "@/api/client";
 import { handleSessionExpired } from "@/lib/api";
 
@@ -77,6 +78,7 @@ export default function App() {
       <Route element={<Shell />}>
         <Route path="/home" element={<Home />} />
         <Route path="/post-detail" element={<PostDetail />} />
+        <Route path="/hashtag/:tag" element={<Hashtag />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/moderation" element={<Moderation />} />

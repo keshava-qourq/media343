@@ -92,6 +92,25 @@ describe("Home screen composer", () => {
     expect(screen.getByText("Images must be at most 5MB. Trim it to post.")).toBeInTheDocument();
   });
 
+  it("[AC-027] renders a hashtag in post text as a link to its hashtag page", () => {
+    renderScreen();
+
+    const link = screen.getByRole("link", { name: "#ceramics" });
+    expect(link).toHaveAttribute("href", "/hashtag/ceramics");
+  });
+
+  it("[AC-027] links a freshly published hashtag to its hashtag page too", () => {
+    renderScreen();
+
+    fireEvent.change(composer(), {
+      target: { value: "Trying a new glaze recipe this week. #glazenotes" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+
+    const link = screen.getByRole("link", { name: "#glazenotes" });
+    expect(link).toHaveAttribute("href", "/hashtag/glazenotes");
+  });
+
   it("[AC-021] attaches an allowed image and publishes it displayed with the post", async () => {
     renderScreen();
 

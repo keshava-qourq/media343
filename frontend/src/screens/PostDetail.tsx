@@ -1,12 +1,14 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
 
 import React from "react";
+import { Link } from "react-router-dom";
 
 import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataForm } from "@/blocks";
+import { hashtagPath, splitHashtagSegments } from "@/lib/hashtags";
 
 const { Button, Textarea, Label, Avatar, Empty } = UI;
 
@@ -110,28 +112,27 @@ const alpha = (hex, a) =>
   ")";
 
 function PostText({ text, size }) {
-  const parts = String(text).split(/(#[A-Za-z0-9_]+)/g);
+  const segments = splitHashtagSegments(text);
   return (
     <p
       className={(size === "sm" ? "text-[14px] " : "text-[16px] ") + "mt-[8px] leading-[1.6]"}
       style={{ color: brand.accentColor }}
     >
-      {parts.map((p, i) =>
-        p.charAt(0) === "#" ? (
-          <button
+      {segments.map((seg, i) =>
+        seg.hashtag ? (
+          <Link
             key={i}
-            type="button"
-            onClick={() => navigate("home")}
+            to={hashtagPath(seg.hashtag)}
             className="rounded-[4px] font-medium underline underline-offset-2 transition-opacity duration-150 hover:opacity-70"
             style={{
               color: brand.primaryColor,
               transitionTimingFunction: "cubic-bezier(0.4,0,0.2,1)",
             }}
           >
-            {p}
-          </button>
+            {seg.text}
+          </Link>
         ) : (
-          <React.Fragment key={i}>{p}</React.Fragment>
+          <React.Fragment key={i}>{seg.text}</React.Fragment>
         ),
       )}
     </p>

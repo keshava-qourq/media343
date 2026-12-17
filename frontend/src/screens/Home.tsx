@@ -1,6 +1,7 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import React from "react";
+import { Link } from "react-router-dom";
 
 import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
@@ -9,6 +10,7 @@ import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
 import { api } from "@/api/client";
 import { clearSessionToken } from "@/lib/api";
+import { hashtagPath, splitHashtagSegments } from "@/lib/hashtags";
 
 const { Button, Input, Textarea, Label, Badge, Avatar, Separator, Tabs, Empty } = UI;
 
@@ -182,7 +184,6 @@ export default function Screen() {
   const [err, setErr] = React.useState("");
   const [toast, setToast] = React.useState("");
   const [query, setQuery] = React.useState("");
-  const [tag, setTag] = React.useState(null);
   const [feedState, setFeedState] = React.useState("stale");
   const [tries, setTries] = React.useState(0);
   const [confirmOut, setConfirmOut] = React.useState(false);
@@ -273,7 +274,6 @@ export default function Screen() {
     ]);
     setDraft("");
     setImg(null);
-    setTag(null);
     setTab("following");
     setToast("Posted. It is at the top of your feed.");
   };
@@ -309,7 +309,6 @@ export default function Screen() {
       follows.includes(p.handle) ||
       (p.repostedByHandle && follows.includes(p.repostedByHandle)),
   );
-  const tagged = tag ? posts.filter((p) => p.text.toLowerCase().includes("#" + tag)) : [];
   const explorePosts = posts.filter(
     (p) => !q || p.text.toLowerCase().includes(q) || p.author.toLowerCase().includes(q),
   );
@@ -350,22 +349,18 @@ export default function Screen() {
   );
 
   const renderText = (text) =>
-    text.split(/(#[A-Za-z0-9_]+)/g).map((part, i) =>
-      part.charAt(0) === "#" ? (
-        <button
+    splitHashtagSegments(text).map((seg, i) =>
+      seg.hashtag ? (
+        <Link
           key={i}
-          type="button"
-          onClick={() => {
-            setTag(part.slice(1).toLowerCase());
-            setConfirmOut(false);
-          }}
+          to={hashtagPath(seg.hashtag)}
           className={"font-semibold underline underline-offset-4 rounded " + ring}
           style={{ color: t.fg, ...ringStyle }}
         >
-          {part}
-        </button>
+          {seg.text}
+        </Link>
       ) : (
-        <React.Fragment key={i}>{part}</React.Fragment>
+        <React.Fragment key={i}>{seg.text}</React.Fragment>
       ),
     );
 
@@ -680,227 +675,193 @@ export default function Screen() {
         </div>
       </form>
 
-      {tag ? (
-        <section className="mt-6" aria-label={"Posts tagged hashtag " + tag}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">Posts tagged #{tag}</h2>
-            <Button
-              variant="secondary"
-              className={ring}
-              style={ringStyle}
-              onClick={() => setTag(null)}
-            >
-              <ArrowLeft size={14} aria-hidden="true" /> Back to feed
-            </Button>
-          </div>
-          <p className="mt-1 text-sm" style={{ color: t.muted }}>
-            Public posts using this hashtag, newest first.
-          </p>
-          {tagged.length ? (
-            <ul className="mt-2 divide-y" style={{ borderColor: t.hair }}>
-              {tagged.map((p) => (
-                <Post key={p.id} p={p} />
-              ))}
-            </ul>
-          ) : (
-            <div className="mt-4">
-              <Empty
-                title={"Nothing tagged #" + tag + " yet"}
-                description="Be the first to use it. Add the hashtag to a post and it will show up here."
-              />
-            </div>
-          )}
-        </section>
-      ) : (
-        <>
-          <div className="mt-6">
-            <Tabs
-              tabs={[
-                { key: "following", label: "Following" },
-                { key: "explore", label: "Explore" },
-              ]}
-              active={tab}
-              onChange={setTab}
-            />
-          </div>
+      <>
+        <div className="mt-6">
+          <Tabs
+            tabs={[
+              { key: "following", label: "Following" },
+              { key: "explore", label: "Explore" },
+            ]}
+            active={tab}
+            onChange={setTab}
+          />
+        </div>
 
-          {tab === "following" ? (
-            <section role="region" aria-label="Posts from accounts you follow" className="mt-4">
-              {feedState === "stale" ? (
-                <div
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3"
-                  style={{ borderColor: t.hair, backgroundColor: t.tint }}
-                >
-                  <p className="flex items-center gap-2 text-xs" style={{ color: t.primary }}>
-                    <Clock size={14} aria-hidden="true" /> Showing posts loaded at 14:32.
-                  </p>
-                  <Button variant="secondary" className={ring} style={ringStyle} onClick={refresh}>
-                    Refresh feed
-                  </Button>
-                </div>
-              ) : null}
-              {feedState === "error" ? (
-                <div
-                  role="alert"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3"
-                  style={{ borderColor: t.fg }}
-                >
-                  <p className="flex items-start gap-2 text-xs" style={{ color: t.primary }}>
-                    <AlertCircle size={14} className="mt-0.5" aria-hidden="true" /> We could not
-                    reach Media343 to refresh. Your draft is safe and the posts below are from
-                    14:32.
-                  </p>
-                  <Button variant="secondary" className={ring} style={ringStyle} onClick={refresh}>
-                    Try again
-                  </Button>
-                </div>
-              ) : null}
-
-              {feedState === "loading" ? (
-                <Skeleton />
-              ) : homePosts.length ? (
-                <ul className="divide-y" style={{ borderColor: t.hair }}>
-                  {homePosts.map((p) => (
-                    <Post key={p.id} p={p} />
-                  ))}
-                </ul>
-              ) : (
-                <div className="mt-4">
-                  <Empty
-                    title="Your feed is waiting on people"
-                    description="Follow a few accounts and their posts arrive here, newest first. Nothing is ranked or promoted."
-                    action={
-                      <Button
-                        className={ring}
-                        style={{ backgroundColor: t.fg, color: t.bg, ...ringStyle }}
-                        onClick={() => setTab("explore")}
-                      >
-                        Find people to follow
-                      </Button>
-                    }
-                  />
-                </div>
-              )}
-            </section>
-          ) : (
-            <section role="region" aria-label="Explore posts and people" className="mt-4 space-y-5">
-              <div>
-                <Label htmlFor="explore-search">Search posts, hashtags and people</Label>
-                <div className="relative mt-2">
-                  <Search
-                    size={16}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
-                    style={{ color: t.muted }}
-                  />
-                  <Input
-                    id="explore-search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="#ceramics, sourdough, @sofiam"
-                    className={"w-full pl-10 text-sm " + ring}
-                    style={{ borderColor: t.hair, ...ringStyle }}
-                  />
-                </div>
+        {tab === "following" ? (
+          <section role="region" aria-label="Posts from accounts you follow" className="mt-4">
+            {feedState === "stale" ? (
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3"
+                style={{ borderColor: t.hair, backgroundColor: t.tint }}
+              >
+                <p className="flex items-center gap-2 text-xs" style={{ color: t.primary }}>
+                  <Clock size={14} aria-hidden="true" /> Showing posts loaded at 14:32.
+                </p>
+                <Button variant="secondary" className={ring} style={ringStyle} onClick={refresh}>
+                  Refresh feed
+                </Button>
               </div>
+            ) : null}
+            {feedState === "error" ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3"
+                style={{ borderColor: t.fg }}
+              >
+                <p className="flex items-start gap-2 text-xs" style={{ color: t.primary }}>
+                  <AlertCircle size={14} className="mt-0.5" aria-hidden="true" /> We could not reach
+                  Media343 to refresh. Your draft is safe and the posts below are from 14:32.
+                </p>
+                <Button variant="secondary" className={ring} style={ringStyle} onClick={refresh}>
+                  Try again
+                </Button>
+              </div>
+            ) : null}
 
-              {follows.length ? (
-                <div>
-                  <h2 className="text-xs font-semibold">Accounts you follow</h2>
-                  <ul className="mt-2 flex flex-wrap gap-2">
-                    {follows.map((h) => (
-                      <li
-                        key={h}
-                        className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
-                        style={{ borderColor: t.hair }}
-                      >
-                        @{h}
-                        <button
-                          type="button"
-                          aria-label={"Unfollow @" + h}
-                          onClick={() => unfollow(h)}
-                          className={"rounded-full p-1 transition-colors duration-150 " + ring}
-                          style={ringStyle}
-                        >
-                          <X size={12} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              {!peopleHits.length && !explorePosts.length ? (
+            {feedState === "loading" ? (
+              <Skeleton />
+            ) : homePosts.length ? (
+              <ul className="divide-y" style={{ borderColor: t.hair }}>
+                {homePosts.map((p) => (
+                  <Post key={p.id} p={p} />
+                ))}
+              </ul>
+            ) : (
+              <div className="mt-4">
                 <Empty
-                  title={'Nothing matches "' + query + '"'}
-                  description="Try a shorter word, or search a hashtag such as #bread or #slowtravel."
+                  title="Your feed is waiting on people"
+                  description="Follow a few accounts and their posts arrive here, newest first. Nothing is ranked or promoted."
                   action={
                     <Button
-                      variant="secondary"
                       className={ring}
-                      style={ringStyle}
-                      onClick={() => setQuery("")}
+                      style={{ backgroundColor: t.fg, color: t.bg, ...ringStyle }}
+                      onClick={() => setTab("explore")}
                     >
-                      Clear search
+                      Find people to follow
                     </Button>
                   }
                 />
-              ) : (
-                <>
-                  <div>
-                    <h2 className="text-base font-semibold">People to follow</h2>
-                    <p className="mt-1 mb-2 text-sm" style={{ color: t.muted }}>
-                      Public accounts posting this week.
-                    </p>
-                    <DataList
-                      items={suggestions.map((u) => ({
-                        id: u.id,
-                        title: u.name,
-                        subtitle: "@" + u.handle,
-                        meta: u.bio,
-                        badge: u.followers + " followers",
-                      }))}
-                      layout="rows"
-                      emptyText={
-                        query
-                          ? "No new people match that search. The rest are already in your following list."
-                          : "You follow everyone we have to suggest right now."
-                      }
-                      actions={[{ key: "follow", label: "Follow" }]}
-                      onAction={(key, item) => {
-                        const u = PEOPLE.find((x) => x.id === item.id);
-                        if (u) follow(u);
-                      }}
-                      onItemClick={() => navigate("profile")}
-                    />
-                  </div>
+              </div>
+            )}
+          </section>
+        ) : (
+          <section role="region" aria-label="Explore posts and people" className="mt-4 space-y-5">
+            <div>
+              <Label htmlFor="explore-search">Search posts, hashtags and people</Label>
+              <div className="relative mt-2">
+                <Search
+                  size={16}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
+                  style={{ color: t.muted }}
+                />
+                <Input
+                  id="explore-search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="#ceramics, sourdough, @sofiam"
+                  className={"w-full pl-10 text-sm " + ring}
+                  style={{ borderColor: t.hair, ...ringStyle }}
+                />
+              </div>
+            </div>
 
-                  <div>
-                    <h2 className="text-base font-semibold">Recent public posts</h2>
-                    <p className="mt-1 text-sm" style={{ color: t.muted }}>
-                      Everyone on Media343, newest first, whether you follow them or not.
-                    </p>
-                    {explorePosts.length ? (
-                      <ul className="mt-2 divide-y" style={{ borderColor: t.hair }}>
-                        {explorePosts.map((p) => (
-                          <Post key={p.id} p={p} />
-                        ))}
-                      </ul>
-                    ) : (
-                      <div className="mt-3">
-                        <Empty
-                          title="No posts match that search"
-                          description="Only the people results above matched. Try a hashtag instead."
-                        />
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </section>
-          )}
-        </>
-      )}
+            {follows.length ? (
+              <div>
+                <h2 className="text-xs font-semibold">Accounts you follow</h2>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {follows.map((h) => (
+                    <li
+                      key={h}
+                      className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
+                      style={{ borderColor: t.hair }}
+                    >
+                      @{h}
+                      <button
+                        type="button"
+                        aria-label={"Unfollow @" + h}
+                        onClick={() => unfollow(h)}
+                        className={"rounded-full p-1 transition-colors duration-150 " + ring}
+                        style={ringStyle}
+                      >
+                        <X size={12} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {!peopleHits.length && !explorePosts.length ? (
+              <Empty
+                title={'Nothing matches "' + query + '"'}
+                description="Try a shorter word, or search a hashtag such as #bread or #slowtravel."
+                action={
+                  <Button
+                    variant="secondary"
+                    className={ring}
+                    style={ringStyle}
+                    onClick={() => setQuery("")}
+                  >
+                    Clear search
+                  </Button>
+                }
+              />
+            ) : (
+              <>
+                <div>
+                  <h2 className="text-base font-semibold">People to follow</h2>
+                  <p className="mt-1 mb-2 text-sm" style={{ color: t.muted }}>
+                    Public accounts posting this week.
+                  </p>
+                  <DataList
+                    items={suggestions.map((u) => ({
+                      id: u.id,
+                      title: u.name,
+                      subtitle: "@" + u.handle,
+                      meta: u.bio,
+                      badge: u.followers + " followers",
+                    }))}
+                    layout="rows"
+                    emptyText={
+                      query
+                        ? "No new people match that search. The rest are already in your following list."
+                        : "You follow everyone we have to suggest right now."
+                    }
+                    actions={[{ key: "follow", label: "Follow" }]}
+                    onAction={(key, item) => {
+                      const u = PEOPLE.find((x) => x.id === item.id);
+                      if (u) follow(u);
+                    }}
+                    onItemClick={() => navigate("profile")}
+                  />
+                </div>
+
+                <div>
+                  <h2 className="text-base font-semibold">Recent public posts</h2>
+                  <p className="mt-1 text-sm" style={{ color: t.muted }}>
+                    Everyone on Media343, newest first, whether you follow them or not.
+                  </p>
+                  {explorePosts.length ? (
+                    <ul className="mt-2 divide-y" style={{ borderColor: t.hair }}>
+                      {explorePosts.map((p) => (
+                        <Post key={p.id} p={p} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="mt-3">
+                      <Empty
+                        title="No posts match that search"
+                        description="Only the people results above matched. Try a hashtag instead."
+                      />
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+        )}
+      </>
 
       <div className="mt-8">
         <Separator />

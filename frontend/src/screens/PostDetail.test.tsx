@@ -21,6 +21,20 @@ afterEach(() => {
 });
 
 describe("PostDetail screen", () => {
+  it("[AC-027] renders each hashtag in the post body as a link to its hashtag page", () => {
+    renderScreen();
+
+    const article = screen.getByRole("article", { name: "Post by Leila Okonkwo" });
+    expect(within(article).getByRole("link", { name: "#gardening" })).toHaveAttribute(
+      "href",
+      "/hashtag/gardening",
+    );
+    expect(within(article).getByRole("link", { name: "#arduino" })).toHaveAttribute(
+      "href",
+      "/hashtag/arduino",
+    );
+  });
+
   it("[AC-023] edits the post text and marks it as edited after saving within the limits", async () => {
     renderScreen();
 
