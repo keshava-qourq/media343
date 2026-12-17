@@ -215,4 +215,55 @@ describe("Home screen composer", () => {
     expect(img).toBeInTheDocument();
     expect((img as HTMLImageElement).src).toContain("data:");
   });
+
+  it("[AC-034] explore shows recent public posts independent of who I follow", () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Explore" }));
+
+    expect(screen.getByText("Recent public posts")).toBeInTheDocument();
+    expect(
+      screen.getByText("Everyone on Media343, newest first, whether you follow them or not."),
+    ).toBeInTheDocument();
+    // jbrandt is not among the accounts I follow, yet their public post still shows here.
+    expect(screen.getByText(/Rebuilt the rear wheel on the commuter/)).toBeInTheDocument();
+  });
+
+  it("[AC-035] searching shows a matching post by hashtag, actionable from the results", () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Explore" }));
+    fireEvent.change(screen.getByLabelText("Search posts, hashtags and people"), {
+      target: { value: "kilnlife" },
+    });
+
+    expect(screen.getByText(/kiln finally agreed/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Like post by Tomas Lindqvist/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-035] searching shows a matching person by handle, actionable from the results", () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Explore" }));
+    fireEvent.change(screen.getByLabelText("Search posts, hashtags and people"), {
+      target: { value: "efischer" },
+    });
+
+    expect(screen.getByText("Elena Fischer")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Follow Elena Fischer" })).toBeInTheDocument();
+  });
+
+  it("[AC-036] shows a clear no-results message when my search matches nothing", () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Explore" }));
+    fireEvent.change(screen.getByLabelText("Search posts, hashtags and people"), {
+      target: { value: "zzzznotfound" },
+    });
+
+    expect(screen.getByText('Nothing matches "zzzznotfound"')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear search" })).toBeInTheDocument();
+  });
 });
