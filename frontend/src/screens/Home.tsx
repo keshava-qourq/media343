@@ -118,6 +118,10 @@ const POSTS = [
   },
 ];
 
+// Accounts that are blocked by me or that have blocked me (AC-033, NFR-006). Blocking hides
+// a user's posts and reposts from my feed in both directions, regardless of a follow.
+const BLOCKED_HANDLES = ["danw"];
+
 const PEOPLE = [
   {
     id: "u1",
@@ -303,11 +307,18 @@ export default function Screen() {
 
   const q = query.trim().toLowerCase();
   const mine = (p) => p.handle === ME.handle;
+  // A block hides a user's posts and reposts from my feed everywhere, even one I follow
+  // (AC-033, NFR-006): the posts stay in strict reverse-chronological order otherwise, with
+  // no re-ranking (AC-031).
+  const isBlocked = (handle) => BLOCKED_HANDLES.includes(handle);
+  const blockedFromMe = (p) =>
+    isBlocked(p.handle) || (p.repostedByHandle && isBlocked(p.repostedByHandle));
   const homePosts = posts.filter(
     (p) =>
-      mine(p) ||
-      follows.includes(p.handle) ||
-      (p.repostedByHandle && follows.includes(p.repostedByHandle)),
+      !blockedFromMe(p) &&
+      (mine(p) ||
+        follows.includes(p.handle) ||
+        (p.repostedByHandle && follows.includes(p.repostedByHandle))),
   );
   const explorePosts = posts.filter(
     (p) => !q || p.text.toLowerCase().includes(q) || p.author.toLowerCase().includes(q),

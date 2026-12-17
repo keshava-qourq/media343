@@ -111,6 +111,52 @@ describe("Home screen composer", () => {
     expect(link).toHaveAttribute("href", "/hashtag/glazenotes");
   });
 
+  it("[AC-031] shows followed accounts' posts and reposts newest first with no re-ranking", () => {
+    renderScreen();
+
+    const region = screen.getByRole("region", { name: "Posts from accounts you follow" });
+    const text = region.textContent || "";
+    // p9 (tlind, newest) must precede p8 (naomiok) which must precede p6 (meilin), matching
+    // the strict reverse-chronological order of the feed, unchanged by any ranking.
+    const i9 = text.indexOf("Third attempt at the glaze");
+    const i8 = text.indexOf("Shipped the offline cache today");
+    const i6 = text.indexOf("Sourdough log, week 11");
+    expect(i9).toBeGreaterThan(-1);
+    expect(i8).toBeGreaterThan(i9);
+    expect(i6).toBeGreaterThan(i8);
+  });
+
+  it("[AC-032] shows an empty-state prompt to explore and follow when I follow no one with posts", () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Explore" }));
+    ["Unfollow @tlind", "Unfollow @naomiok", "Unfollow @priyar", "Unfollow @meilin"].forEach(
+      (label) => fireEvent.click(screen.getByRole("button", { name: label })),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Following" }));
+
+    expect(screen.getByText("Your feed is waiting on people")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Follow a few accounts and their posts arrive here, newest first. Nothing is ranked or promoted.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Find people to follow" })).toBeInTheDocument();
+  });
+
+  it("[AC-033] excludes posts and reposts from a blocked/blocking account from my home feed", () => {
+    renderScreen();
+
+    // danw is followed, but a block relationship exists both ways (AC-033): neither their
+    // own post nor their repost of someone I do follow should reach my feed (NFR-006).
+    expect(screen.queryByText(/Cold swim at Brighton beach/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Six hours on the Kyoto to Kanazawa line/)).not.toBeInTheDocument();
+
+    // Posts from other followed accounts still show.
+    expect(screen.getByText(/Third attempt at the glaze/)).toBeInTheDocument();
+  });
+
   it("[AC-029] following a suggested account brings their future posts into my home feed", async () => {
     renderScreen();
 
