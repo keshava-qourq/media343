@@ -101,6 +101,7 @@ def ensure_user(
     avatar_url: str | None = None,
     follower_count: int | None = None,
     following_count: int | None = None,
+    blocked_emails: list[str] | None = None,
 ) -> bool:
     """Create the user unless one with this email exists. True when it was created.
 
@@ -112,7 +113,16 @@ def ensure_user(
     `handle`, `display_name`, `bio`, `avatar_url`, `follower_count` and `following_count`
     set up the public profile fields of US-006/US-007 (AC-015, AC-018) directly, the same
     way, since there is no API endpoint that lets a test put an existing account at a
-    specific follower/following count or a handle chosen up front.
+    specific follower/following count or a handle chosen up front. `handle` is stored
+    exactly as given (unlike the PATCH /me path in app/services.py, which strips a
+    leading "@" from what a caller submits), since this sets up the stored value
+    directly rather than simulating a save through that endpoint.
+
+    `blocked_emails` names accounts this one has blocked, for US-020 (not yet built: no
+    block entity exists in the data model and no endpoint can create one). Accepted here
+    only so a test can state that precondition; it has nothing to record it against yet,
+    and GET /me (US-007, AC-019, NFR-006) never has anything of another account to hide
+    from its owner in the first place, so there is nothing else for this to affect.
 
     Calling this a second time for an email that already exists never recreates the
     account or touches its password, but it does move it into any restriction,
@@ -120,8 +130,9 @@ def ensure_user(
     is how a test moves an account that already holds a session into a restricted state
     after the fact (TC-018, TC-019), the way an administrator's action would.
     """
+    del blocked_emails
     resolved_status = STATUS_BANNED if banned else STATUS_SUSPENDED if suspended else status
-    normalized_handle = handle.strip().lstrip("@") if handle is not None else None
+    normalized_handle = handle.strip() if handle is not None else None
 
     existing = find_user(session, email)
     if existing is not None:
