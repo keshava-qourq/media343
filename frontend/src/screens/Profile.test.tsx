@@ -215,6 +215,40 @@ describe("Profile settings screen", () => {
     ).toBeInTheDocument();
   });
 
+  it("[AC-029] following an unblocked user I do not follow adds them to my following and raises their follower count", async () => {
+    getMock.mockResolvedValue({ data: undefined, error: undefined });
+    renderScreen();
+
+    const followersItem = screen.getByText("followers").closest("li");
+    expect(followersItem).toHaveTextContent("1,284");
+
+    const followButton = screen.getByRole("button", { name: "Follow" });
+    expect(followButton).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(followButton);
+
+    expect(screen.getByRole("button", { name: "Following" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(followersItem).toHaveTextContent("1,285");
+  });
+
+  it("[AC-030] unfollowing a user I already follow removes them from my following and lowers their follower count", async () => {
+    getMock.mockResolvedValue({ data: undefined, error: undefined });
+    renderScreen();
+
+    const followersItem = screen.getByText("followers").closest("li");
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+    expect(followersItem).toHaveTextContent("1,285");
+
+    fireEvent.click(screen.getByRole("button", { name: "Following" }));
+
+    const followButton = screen.getByRole("button", { name: "Follow" });
+    expect(followButton).toHaveAttribute("aria-pressed", "false");
+    expect(followersItem).toHaveTextContent("1,284");
+  });
+
   it("[AC-025] deletes my own post after confirming, removing it from my profile", async () => {
     getMock.mockResolvedValue({ data: undefined, error: undefined });
     renderScreen();

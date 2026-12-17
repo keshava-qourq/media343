@@ -111,6 +111,44 @@ describe("Home screen composer", () => {
     expect(link).toHaveAttribute("href", "/hashtag/glazenotes");
   });
 
+  it("[AC-029] following a suggested account brings their future posts into my home feed", async () => {
+    renderScreen();
+
+    expect(screen.queryByText(/Rebuilt the rear wheel on the commuter/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Explore" }));
+    fireEvent.click(screen.getByRole("button", { name: "Follow Jonas Brandt" }));
+
+    expect(
+      await screen.findByText("Following @jbrandt. New posts will land in your feed.", {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Following" }));
+
+    expect(screen.getByText(/Rebuilt the rear wheel on the commuter/)).toBeInTheDocument();
+  });
+
+  it("[AC-030] unfollowing an account removes their posts from my home feed", async () => {
+    renderScreen();
+
+    expect(screen.getByText(/Third attempt at the glaze/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Explore" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unfollow @tlind" }));
+
+    expect(
+      await screen.findByText("Unfollowed @tlind. Their posts have left your feed.", {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Following" }));
+
+    expect(screen.queryByText(/Third attempt at the glaze/)).not.toBeInTheDocument();
+  });
+
   it("[AC-021] attaches an allowed image and publishes it displayed with the post", async () => {
     renderScreen();
 
