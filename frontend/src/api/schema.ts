@@ -58,6 +58,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Profile
+         * @description AC-015: the profile exactly as it was last saved.
+         *
+         *     US-007 (AC-018, AC-019): handle, display name, bio, avatar and follower/following
+         *     counts, the fields a public profile view is built from. This always shows the
+         *     signed-in user's own account, so a block between them and anyone else (NFR-006)
+         *     never has anything of theirs to hide here (see app/services.py `view_profile`).
+         */
+        get: operations["get_profile_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update My Profile
+         * @description AC-015: save a display name, bio and/or handle within their limits.
+         *
+         *     AC-016: a taken or invalid handle is rejected (409 / 422) and nothing is changed.
+         */
+        patch: operations["update_my_profile_me_patch"];
+        trace?: never;
+    };
+    "/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload My Avatar
+         * @description AC-017: store the uploaded image in S3 and save its CDN address as the avatar.
+         */
+        post: operations["upload_my_avatar_me_avatar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -82,6 +133,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_upload_my_avatar_me_avatar_post */
+        Body_upload_my_avatar_me_avatar_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** CurrentUser */
         CurrentUser: {
             /** Id */
@@ -90,6 +149,12 @@ export interface components {
             email: string;
             /** Role */
             role: string;
+            /** Ageconfirmed */
+            ageConfirmed: boolean;
+            /** Verified */
+            verified: boolean;
+            /** Active */
+            active: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -118,6 +183,55 @@ export interface components {
              * @default true
              */
             success: boolean;
+        };
+        /**
+         * ProfileResponse
+         * @description What GET /me returns: the public profile fields of US-006, plus the
+         *     follower/following counts of US-007 (AC-018).
+         *
+         *     `handle`, `display_name` and `bio` are unset (`None`) until the owner saves them for
+         *     the first time (AC-015). `avatar_url` is the CDN address of the saved avatar image,
+         *     never an app-server or raw-bucket address (AC-017, NFR-009); it is `None` until an
+         *     avatar has been uploaded. `follower_count` and `following_count` are the counts a
+         *     profile view shows alongside the rest of these fields (AC-018); a block in place
+         *     between the viewer and the owner does not change what this endpoint returns, since it
+         *     only ever returns the signed-in user's own profile (AC-019, NFR-006).
+         */
+        ProfileResponse: {
+            /** Handle */
+            handle?: string | null;
+            /** Displayname */
+            displayName?: string | null;
+            /** Bio */
+            bio?: string | null;
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /**
+             * Followercount
+             * @default 0
+             */
+            followerCount: number;
+            /**
+             * Followingcount
+             * @default 0
+             */
+            followingCount: number;
+        };
+        /**
+         * ProfileUpdateRequest
+         * @description What PATCH /me accepts (US-006.1): any of the three fields, each left out or sent
+         *     as `None` to leave it as it is. `handle` is validated for format and uniqueness
+         *     (AC-016); `display_name` and `bio` are checked against their length limits
+         *     (AC-015). None of the three is required, so a save that only changes one field
+         *     never has to resend the others.
+         */
+        ProfileUpdateRequest: {
+            /** Handle */
+            handle?: string | null;
+            /** Displayname */
+            displayName?: string | null;
+            /** Bio */
+            bio?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -159,7 +273,7 @@ export interface operations {
                     "application/json": components["schemas"]["LoginResponse"];
                 };
             };
-            /** @description Wrong email or password. */
+            /** @description Invalid email or credentials. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -217,6 +331,123 @@ export interface operations {
             };
             /** @description Sign in first. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_profile_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_my_profile_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This handle is already taken. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Handles must be 3-20 characters, start with a letter, and use only letters, numbers and underscores. Display name must be at most 50 characters and bio at most 280 characters. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upload_my_avatar_me_avatar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_my_avatar_me_avatar_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Avatar must be at most 5MB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Avatar must be a PNG, JPEG or WebP image. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

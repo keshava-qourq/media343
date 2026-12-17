@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, true
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -36,6 +36,28 @@ class User(Base):
     # true for a row that exists.
     age_confirmed: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
+    )
+    # US-006 public profile fields (AC-015). All unset until the owner saves them for
+    # the first time (GET /me returns them as null, app/schemas.py `ProfileResponse`).
+    # `handle` is unique (compared case-insensitively by app/services.py, AC-016); a
+    # user who has never chosen one has no row competing for any handle, so this stays
+    # nullable rather than defaulting to something derived (e.g. from the email).
+    handle: Mapped[str | None] = mapped_column(String(32), nullable=True, unique=True)
+    display_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    bio: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # The CDN address of the saved avatar (AC-017, NFR-009), never the S3 bucket's own
+    # address: app/storage.py builds it from AVATAR_CDN_DOMAIN once the upload succeeds.
+    avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # US-007 (AC-018): the counts a profile view shows alongside the rest of its fields.
+    # There is no follow/unfollow endpoint in this story's API spec, so these are plain
+    # counters on the row itself rather than derived from a follows table; they default
+    # to 0 for an account nobody has ever followed and stay there until something sets
+    # them (seed data or, in a later story, a follow/unfollow endpoint).
+    follower_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    following_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
     )
 
 

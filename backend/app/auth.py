@@ -95,6 +95,13 @@ def ensure_user(
     verified: bool | None = None,
     suspended: bool = False,
     banned: bool = False,
+    handle: str | None = None,
+    display_name: str | None = None,
+    bio: str | None = None,
+    avatar_url: str | None = None,
+    follower_count: int | None = None,
+    following_count: int | None = None,
+    blocked_emails: list[str] | None = None,
 ) -> bool:
     """Create the user unless one with this email exists. True when it was created.
 
@@ -103,13 +110,29 @@ def ensure_user(
     the same way an administrator would (US-004, AC-010/AC-011) -- there is no such
     endpoint in the API spec to call instead -- and take priority over `status`.
 
+    `handle`, `display_name`, `bio`, `avatar_url`, `follower_count` and `following_count`
+    set up the public profile fields of US-006/US-007 (AC-015, AC-018) directly, the same
+    way, since there is no API endpoint that lets a test put an existing account at a
+    specific follower/following count or a handle chosen up front. `handle` is stored
+    exactly as given (unlike the PATCH /me path in app/services.py, which strips a
+    leading "@" from what a caller submits), since this sets up the stored value
+    directly rather than simulating a save through that endpoint.
+
+    `blocked_emails` names accounts this one has blocked, for US-020 (not yet built: no
+    block entity exists in the data model and no endpoint can create one). Accepted here
+    only so a test can state that precondition; it has nothing to record it against yet,
+    and GET /me (US-007, AC-019, NFR-006) never has anything of another account to hide
+    from its owner in the first place, so there is nothing else for this to affect.
+
     Calling this a second time for an email that already exists never recreates the
-    account or touches its password, but it does move it into any restriction or
-    verification state named here, leaving anything not named as it was. That is how a
-    test moves an account that already holds a session into a restricted state after
-    the fact (TC-018, TC-019), the way an administrator's action would.
+    account or touches its password, but it does move it into any restriction,
+    verification or profile state named here, leaving anything not named as it was. That
+    is how a test moves an account that already holds a session into a restricted state
+    after the fact (TC-018, TC-019), the way an administrator's action would.
     """
+    del blocked_emails
     resolved_status = STATUS_BANNED if banned else STATUS_SUSPENDED if suspended else status
+    normalized_handle = handle.strip() if handle is not None else None
 
     existing = find_user(session, email)
     if existing is not None:
@@ -117,6 +140,18 @@ def ensure_user(
             existing.status = resolved_status
         if verified is not None:
             existing.verified = verified
+        if normalized_handle is not None:
+            existing.handle = normalized_handle
+        if display_name is not None:
+            existing.display_name = display_name
+        if bio is not None:
+            existing.bio = bio
+        if avatar_url is not None:
+            existing.avatar_url = avatar_url
+        if follower_count is not None:
+            existing.follower_count = follower_count
+        if following_count is not None:
+            existing.following_count = following_count
         session.flush()
         return False
 
@@ -130,6 +165,12 @@ def ensure_user(
         # registration, which requires the age self-attestation checkbox (AC-005): an
         # attempt made without it never creates an account at all.
         "age_confirmed": True,
+        "handle": normalized_handle,
+        "display_name": display_name,
+        "bio": bio,
+        "avatar_url": avatar_url,
+        "follower_count": follower_count or 0,
+        "following_count": following_count or 0,
     }
     if _KEY_COLUMN.type.python_type is str:
         values[_KEY] = str(uuid4())

@@ -37,3 +37,15 @@ Sign-in (`POST /auth/login`) issues an opaque bearer token backed by a row in th
 longer than `SESSION_IDLE_MINUTES` (see `.env.example`, default 30) stops working and
 requires signing in again. Suspending or banning an account (its `status` column) ends
 its active sessions immediately and blocks sign-in while the restriction applies.
+
+### Public profile (US-006)
+
+`GET /me` returns the signed-in user's public profile (handle, display name, bio,
+avatar address); `PATCH /me` saves any of the three text fields. A handle must be 3-20
+characters, start with a letter, use only letters, digits and underscores, and not
+already belong to another account (compared case-insensitively) -- otherwise the save
+is rejected and nothing changes. `POST /me/avatar` uploads a PNG, JPEG or WebP image of
+up to 5MB: it is stored in the S3 bucket named by `AVATAR_S3_BUCKET`, and the profile's
+avatar address becomes the corresponding `AVATAR_CDN_DOMAIN` address, so the image is
+served through a CDN rather than from the app server or the database (see
+`.env.example`).

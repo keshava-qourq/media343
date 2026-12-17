@@ -6,6 +6,7 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
 
 const {
   Button,
@@ -61,6 +62,17 @@ const PEOPLE = {
     joined: "Joined March 2026",
     followers: 418,
     following: 207,
+    avatarUrl: "",
+  },
+  zaraultra: {
+    key: "zaraultra",
+    name: "Zara Ultra",
+    handle: "zaraultra",
+    bio: "Live sound engineer. I mix festivals by day and sleep through the encore.",
+    joined: "Joined January 2025",
+    followers: 52,
+    following: 310,
+    blockedByThem: true,
   },
 };
 
@@ -165,12 +177,12 @@ export default function Screen() {
   const [tab, setTab] = React.useState("posts");
   const [loading, setLoading] = React.useState(true);
   const [following, setFollowing] = React.useState(false);
-  const [blocked, setBlocked] = React.useState(false);
+  const [blockedByMe, setBlockedByMe] = React.useState(false);
   const [confirmBlock, setConfirmBlock] = React.useState(false);
   const [menu, setMenu] = React.useState(false);
   const [report, setReport] = React.useState(null); // {reason, note, error}
   const [reported, setReported] = React.useState(false);
-  const [posts, setPosts] = React.useState({ lenakraus: LENA_POSTS, me: MY_POSTS });
+  const [posts, setPosts] = React.useState({ lenakraus: LENA_POSTS, me: MY_POSTS, zaraultra: [] });
   const [editPost, setEditPost] = React.useState(null); // {id, text, error}
   const [removing, setRemoving] = React.useState(null);
   const [me, setMe] = React.useState(PEOPLE.me);
@@ -181,8 +193,12 @@ export default function Screen() {
   });
   const [errs, setErrs] = React.useState({});
   const [avatarFile, setAvatarFile] = React.useState("");
+  const [avatarPreview, setAvatarPreview] = React.useState("");
   const [saved, setSaved] = React.useState("");
+  const [profileLoading, setProfileLoading] = React.useState(true);
+  const [profileError, setProfileError] = React.useState("");
   const menuRef = React.useRef(null);
+  const fileInputRef = React.useRef(null);
 
   React.useEffect(() => {
     setLoading(true);
@@ -190,10 +206,45 @@ export default function Screen() {
     return () => clearTimeout(t);
   }, [who]);
 
+  React.useEffect(() => {
+    let cancelled = false;
+    setProfileLoading(true);
+    setProfileError("");
+    api
+      .GET("/me")
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error || !data) {
+          setProfileError("We could not load your profile. Refresh to try again.");
+          return;
+        }
+        const next = {
+          handle: data.handle || PEOPLE.me.handle,
+          name: data.displayName || PEOPLE.me.name,
+          bio: data.bio ?? PEOPLE.me.bio,
+          avatarUrl: data.avatarUrl ?? "",
+        };
+        setMe((prev) => ({ ...prev, ...next }));
+        setForm({ handle: next.handle, name: next.name, bio: next.bio });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setProfileError("We could not load your profile. Refresh to try again.");
+      })
+      .finally(() => {
+        if (!cancelled) setProfileLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const mine = who === "me";
-  const person = mine ? me : PEOPLE.lenakraus;
-  const list = posts[who];
+  const person = mine ? me : PEOPLE[who] || PEOPLE.lenakraus;
+  const list = posts[who] || [];
   const followers = person.followers + (!mine && following ? 1 : 0);
+  const blockedByThem = !mine && !!person.blockedByThem;
+  const effectiveBlocked = blockedByMe || blockedByThem;
 
   const go = (key) => {
     setWho(key);
@@ -249,12 +300,18 @@ export default function Screen() {
       setSaved("");
       return;
     }
-    setMe({ ...me, handle: h, name: form.name.trim(), bio: form.bio.trim() });
+    setMe({
+      ...me,
+      handle: h,
+      name: form.name.trim(),
+      bio: form.bio.trim(),
+      avatarUrl: avatarPreview || me.avatarUrl,
+    });
     setSaved(
       "@" +
         h +
         (avatarFile
-          ? " is updated, and " + avatarFile + " is on its way to Amazon S3."
+          ? " is updated, and " + avatarFile + " is stored in Amazon S3 and shown as your avatar."
           : " is updated. Anyone opening your profile sees it now."),
     );
   };
@@ -305,9 +362,20 @@ export default function Screen() {
         <Button variant="ghost" size="sm" onClick={() => navigate("home")}>
           <ArrowLeft size={14} aria-hidden="true" /> Home feed
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => go(mine ? "lenakraus" : "me")}>
-          {mine ? "Back to @lenakraus" : "Your profile"}
-        </Button>
+        <div className="flex items-center gap-2">
+          {!mine ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => go(who === "lenakraus" ? "zaraultra" : "lenakraus")}
+            >
+              {who === "lenakraus" ? "View @zaraultra" : "View @lenakraus"}
+            </Button>
+          ) : null}
+          <Button variant="ghost" size="sm" onClick={() => go(mine ? "lenakraus" : "me")}>
+            {mine ? "Back to @lenakraus" : "Your profile"}
+          </Button>
+        </div>
       </div>
 
       {/* Profile header */}
@@ -317,7 +385,11 @@ export default function Screen() {
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 gap-4">
-            <Avatar name={person.name} className="h-16 w-16 shrink-0" />
+            <Avatar
+              name={person.name}
+              src={mine ? me.avatarUrl || undefined : undefined}
+              className="h-16 w-16 shrink-0"
+            />
             <div className="min-w-0">
               <h1
                 className="text-[30px] font-semibold leading-tight"
@@ -344,18 +416,22 @@ export default function Screen() {
               <Button variant="secondary" onClick={() => setTab("edit")}>
                 <Edit size={14} aria-hidden="true" /> Edit profile
               </Button>
+            ) : blockedByThem ? (
+              <p className="max-w-[28ch] text-sm" style={{ color: muted }}>
+                You can&apos;t follow, reply to or report @{person.handle}: they have blocked you.
+              </p>
             ) : (
               <React.Fragment>
                 <Button
                   onClick={() => setFollowing(!following)}
                   aria-pressed={following}
-                  disabled={blocked}
+                  disabled={blockedByMe}
                   className="min-h-[44px] rounded-full px-5"
                   style={
-                    following || blocked
+                    following || blockedByMe
                       ? {
                           backgroundColor: "transparent",
-                          color: blocked ? muted : fg,
+                          color: blockedByMe ? muted : fg,
                           border: "1px solid " + line,
                         }
                       : {
@@ -410,7 +486,7 @@ export default function Screen() {
                           setConfirmBlock(true);
                         }}
                       >
-                        <X size={14} aria-hidden="true" /> {blocked ? "Unblock" : "Block"} @
+                        <X size={14} aria-hidden="true" /> {blockedByMe ? "Unblock" : "Block"} @
                         {person.handle}
                       </button>
                       <Separator />
@@ -461,28 +537,28 @@ export default function Screen() {
         <Card
           className="m343-in mt-4"
           role="alertdialog"
-          aria-label={(blocked ? "Confirm unblock" : "Confirm block") + " " + person.handle}
+          aria-label={(blockedByMe ? "Confirm unblock" : "Confirm block") + " " + person.handle}
         >
           <CardContent className="space-y-3 p-5">
             <p className="text-base font-semibold">
-              {blocked ? "Unblock @" + person.handle + "?" : "Block @" + person.handle + "?"}
+              {blockedByMe ? "Unblock @" + person.handle + "?" : "Block @" + person.handle + "?"}
             </p>
             <p className="max-w-[62ch] text-sm" style={{ color: muted }}>
-              {blocked
+              {blockedByMe
                 ? "You will see their posts again and either of you can follow or reply."
                 : "They cannot follow you or reply to your posts, and neither of you sees the other's posts. If you follow them now, that follow ends."}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
                 onClick={() => {
-                  setBlocked(!blocked);
-                  if (!blocked) setFollowing(false);
+                  setBlockedByMe(!blockedByMe);
+                  if (!blockedByMe) setFollowing(false);
                   setConfirmBlock(false);
                 }}
                 style={{ backgroundColor: primary, color: brand.backgroundColor }}
                 className="min-h-[44px]"
               >
-                {blocked ? "Unblock @" + person.handle : "Block @" + person.handle}
+                {blockedByMe ? "Unblock @" + person.handle : "Block @" + person.handle}
               </Button>
               <Button
                 variant="secondary"
@@ -601,6 +677,16 @@ export default function Screen() {
           <h2 id="edit-h" className="sr-only">
             Edit your profile
           </h2>
+          {profileError ? (
+            <p
+              role="alert"
+              className="mb-3 flex items-center gap-2 rounded-[12px] border p-3 text-sm"
+              style={{ borderColor: line, color: primary }}
+            >
+              <AlertCircle size={14} aria-hidden="true" />
+              {profileError}
+            </p>
+          ) : null}
           <form
             onSubmit={saveProfile}
             className="space-y-5 rounded-[16px] border p-5"
@@ -694,15 +780,34 @@ export default function Screen() {
             <div className="space-y-1">
               <span className="block text-sm font-medium">Avatar</span>
               <div className="flex flex-wrap items-center gap-3">
-                <Avatar name={form.name || me.name} className="h-12 w-12" />
+                <Avatar
+                  name={form.name || me.name}
+                  src={avatarPreview || me.avatarUrl || undefined}
+                  className="h-12 w-12"
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="sr-only"
+                  aria-label="Choose a photo"
+                  onChange={(e) => {
+                    const file = e.target.files && e.target.files[0];
+                    if (!file) return;
+                    setAvatarFile(file.name);
+                    setSaved("");
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      setAvatarPreview(String(reader.result || ""));
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                />
                 <Button
                   type="button"
                   variant="secondary"
                   className="min-h-[44px]"
-                  onClick={() => {
-                    setAvatarFile("miranda-desk-dec.jpg");
-                    setSaved("");
-                  }}
+                  onClick={() => fileInputRef.current && fileInputRef.current.click()}
                 >
                   <Upload size={14} aria-hidden="true" /> Choose a photo
                 </Button>
@@ -717,10 +822,11 @@ export default function Screen() {
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 type="submit"
+                disabled={profileLoading}
                 className="min-h-[44px] px-5"
                 style={{ backgroundColor: primary, color: brand.backgroundColor }}
               >
-                Save profile
+                {profileLoading ? "Loading your profile…" : "Save profile"}
               </Button>
               <Button
                 type="button"
@@ -783,19 +889,29 @@ export default function Screen() {
                 </li>
               ))}
             </ul>
-          ) : blocked ? (
+          ) : effectiveBlocked ? (
             <div className="mt-4">
               <Empty
-                title={"You blocked @" + person.handle}
-                description="Their posts, replies and likes stay hidden from you, and they cannot follow you or reply to yours."
+                title={
+                  blockedByMe
+                    ? "You blocked @" + person.handle
+                    : "@" + person.handle + " has blocked you"
+                }
+                description={
+                  blockedByMe
+                    ? "Their posts, replies and likes stay hidden from you, and they cannot follow you or reply to yours."
+                    : "Their posts, replies and likes stay hidden from you, and you cannot follow or reply to theirs."
+                }
                 action={
-                  <Button
-                    className="min-h-[44px]"
-                    variant="secondary"
-                    onClick={() => setConfirmBlock(true)}
-                  >
-                    Unblock @{person.handle}
-                  </Button>
+                  blockedByMe ? (
+                    <Button
+                      className="min-h-[44px]"
+                      variant="secondary"
+                      onClick={() => setConfirmBlock(true)}
+                    >
+                      Unblock @{person.handle}
+                    </Button>
+                  ) : undefined
                 }
               />
             </div>
