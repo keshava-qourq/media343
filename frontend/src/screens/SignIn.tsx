@@ -147,9 +147,14 @@ export default function Screen() {
     setErrors(next);
     setBanner(null);
     if (Object.keys(next).length) return;
+    const password = signin.password;
+    // AC-013 / AC-014 / NFR-001: the password never needs to live in component
+    // state past the moment it is sent, so it is cleared from the form right
+    // away rather than kept around (and never written to storage or a log).
+    setSignin({ email: signin.email, password: "" });
     setBusy(true);
     const { data, error } = await api.POST("/auth/login", {
-      body: { email, password: signin.password },
+      body: { email, password },
     });
     setBusy(false);
     if (error || !data) {
@@ -185,9 +190,13 @@ export default function Screen() {
     setErrors(next);
     setBanner(null);
     if (Object.keys(next).length) return;
+    const password = reg.password;
+    // AC-013 / AC-014 / NFR-001: same as sign in, the plaintext password is not
+    // kept in state once it has been handed to the request.
+    setReg({ ...reg, password: "" });
     setBusy(true);
     const { data, error, response } = await api.POST("/auth/register", {
-      body: { email, password: reg.password, ageConfirmed: reg.age },
+      body: { email, password, ageConfirmed: reg.age },
     });
     setBusy(false);
     if (error) {

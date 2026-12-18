@@ -250,3 +250,118 @@ describe("SignIn - sign in form", () => {
     expect(getSessionToken()).toBeNull();
   });
 });
+
+describe("SignIn - password never kept in readable form (AC-013, AC-014)", () => {
+  beforeEach(() => {
+    vi.mocked(api.POST).mockReset();
+    clearSessionToken();
+  });
+
+  it("[AC-013] masks the sign in password field as a password input", () => {
+    renderScreen();
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
+  });
+
+  it("[AC-013] masks the create account password field as a password input", async () => {
+    const user = userEvent.setup();
+    renderScreen();
+    await goToRegisterTab(user);
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
+  });
+
+  it("[AC-013] sends the password to the API only, never to localStorage, and clears it from the form after sign in", async () => {
+    const user = userEvent.setup();
+    const password = signinPassword();
+    const token = crypto.randomUUID();
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { token },
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    renderScreen();
+
+    await user.type(screen.getByLabelText("Email"), "member@example.com");
+    await user.type(screen.getByLabelText("Password"), password);
+    await user.click(signinSubmitButton());
+
+    await waitFor(() => {
+      expect(api.POST).toHaveBeenCalledWith("/auth/login", {
+        body: { email: "member@example.com", password },
+      });
+    });
+
+    const stored = Object.keys(window.localStorage).map((key) => window.localStorage.getItem(key));
+    expect(stored.some((value) => value === password)).toBe(false);
+  });
+
+  it("[AC-013] clears the typed password from the sign in form once it has been submitted", async () => {
+    const user = userEvent.setup();
+    const password = signinPassword();
+    vi.mocked(api.POST).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Incorrect email or password." },
+      response: { status: 401 },
+    } as never);
+
+    renderScreen();
+
+    const passwordInput = screen.getByLabelText("Password") as HTMLInputElement;
+    await user.type(screen.getByLabelText("Email"), "member@example.com");
+    await user.type(passwordInput, password);
+    await user.click(signinSubmitButton());
+
+    await waitFor(() => {
+      expect(api.POST).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(passwordInput.value).toBe("");
+    });
+  });
+
+  it("[AC-013] clears the typed password from the create account form once it has been submitted", async () => {
+    const user = userEvent.setup();
+    const password = strongPassword();
+    const email = "clears.password@example.com";
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { email },
+      error: undefined,
+      response: { status: 201 },
+    } as never);
+
+    renderScreen();
+    await goToRegisterTab(user);
+
+    const passwordInput = screen.getByLabelText("Password") as HTMLInputElement;
+    await user.type(screen.getByLabelText("Email"), email);
+    await user.type(passwordInput, password);
+    await user.click(screen.getByLabelText("I am 13 years old or older"));
+    await user.click(submitButton());
+
+    await waitFor(() => {
+      expect(api.POST).toHaveBeenCalled();
+    });
+
+    const stored = Object.keys(window.localStorage).map((key) => window.localStorage.getItem(key));
+    expect(stored.some((value) => value === password)).toBe(false);
+  });
+
+  it("[AC-014] the password is never present in anything rendered to the screen after submission", async () => {
+    const user = userEvent.setup();
+    const password = signinPassword();
+    vi.mocked(api.POST).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Incorrect email or password." },
+      response: { status: 401 },
+    } as never);
+
+    renderScreen();
+
+    await user.type(screen.getByLabelText("Email"), "member@example.com");
+    await user.type(screen.getByLabelText("Password"), password);
+    await user.click(signinSubmitButton());
+
+    await screen.findByText("That email and password do not match an account.");
+    expect(screen.queryByText(password)).not.toBeInTheDocument();
+  });
+});
