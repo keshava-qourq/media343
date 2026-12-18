@@ -1,9 +1,10 @@
 """SQLAlchemy models: one class per entity in the approved data model."""
 
-from datetime import datetime
+from datetime import UTC, datetime
+from uuid import uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint, select
+from sqlalchemy.orm import Mapped, mapped_column, object_session
 
 from app.database import Base
 
@@ -39,6 +40,46 @@ class User(Base):
     # them as they stand, defaulting to 0 for a brand-new account.
     follower_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     following_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+
+    @property
+    def blocked_user_ids(self) -> list[str]:
+        """The ids this user has blocked (US-007), as a convenience view over the
+        normalized `Block` rows: no block endpoint exists yet, so this lets a seed or a
+        test read and set the relationship directly on the account row, the same way
+        `handle` or `display_name` are, without duplicating it as a second source of
+        truth (`is_blocked_between`, in app.services, still queries `Block` directly).
+        """
+        session = object_session(self)
+        if session is None:
+            return []
+        return list(
+            session.scalars(select(Block.blocked_id).where(Block.blocker_id == self.id)).all()
+        )
+
+    @blocked_user_ids.setter
+    def blocked_user_ids(self, blocked_ids: list[str]) -> None:
+        session = object_session(self)
+        if session is None:
+            raise RuntimeError("blocked_user_ids can only be set on a user attached to a session")
+        existing = {
+            block.blocked_id: block
+            for block in session.scalars(select(Block).where(Block.blocker_id == self.id)).all()
+        }
+        wanted = set(blocked_ids)
+        for blocked_id, block in existing.items():
+            if blocked_id not in wanted:
+                session.delete(block)
+        for blocked_id in wanted:
+            if blocked_id not in existing:
+                session.add(
+                    Block(
+                        id=str(uuid4()),
+                        blocker_id=self.id,
+                        blocked_id=blocked_id,
+                        created_at=datetime.now(UTC),
+                    )
+                )
+        session.flush()
 
 
 class Block(Base):
