@@ -27,6 +27,13 @@ from app.models import USER_STATUS_ACTIVE, User, UserSession
 ADMIN_ROLE = "admin"
 USER_ROLE = "user"
 
+# AC-007 / AC-008: an account whose verification link has not (yet, or ever) been opened
+# is stored with this status. It is distinct from "suspended"/"banned": those refuse with
+# the same generic message as a wrong password (NFR-003), but an unverified account is
+# told, specifically, to verify its email (US-003's own test cases require the distinct
+# message; AC-010's generic-message rule only covers the wrong-email/wrong-password case).
+USER_STATUS_UNVERIFIED = "unverified"
+
 # The users table may come from the approved data model, so its key is read, not assumed:
 # an integer key is made by the database, a text key here.
 _KEY_COLUMN = User.__mapper__.primary_key[0]
@@ -49,16 +56,31 @@ def find_user(session: Session, email: str) -> User | None:
 
 
 def ensure_user(
-    session: Session, *, email: str, password: str, role: str, status: str = USER_STATUS_ACTIVE
+    session: Session,
+    *,
+    email: str,
+    password: str,
+    role: str,
+    status: str | None = None,
+    verified: bool = True,
 ) -> bool:
-    """Create the user unless one with this email exists. True when it was created."""
+    """Create the user unless one with this email exists. True when it was created.
+
+    `status` names the account's state directly (used by the test kit for e.g.
+    "suspended"). Without it, `verified` chooses between the normal active state and
+    US-003's unverified one, matching what the registration flow (US-001) and the
+    verification link (US-003) would have left behind.
+    """
     if find_user(session, email) is not None:
         return False
+    resolved_status = status
+    if resolved_status is None:
+        resolved_status = USER_STATUS_ACTIVE if verified else USER_STATUS_UNVERIFIED
     values: dict[str, Any] = {
         "email": email,
         "password_hash": hash_password(password),
         "role": role,
-        "status": status,
+        "status": resolved_status,
     }
     if _KEY_COLUMN.type.python_type is str:
         values[_KEY] = str(uuid4())

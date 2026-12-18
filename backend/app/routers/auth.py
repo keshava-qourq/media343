@@ -16,11 +16,23 @@ from fastapi import APIRouter, Depends, HTTPException, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.auth import find_user, issue_session, resolve_session, revoke_session, verify_password
+from app.auth import (
+    USER_STATUS_UNVERIFIED,
+    find_user,
+    issue_session,
+    resolve_session,
+    revoke_session,
+    verify_password,
+)
 from app.database import get_db
 from app.errors import AUTH_INVALID_CREDENTIALS, AUTH_SESSION_INVALID
 from app.models import USER_STATUS_ACTIVE, User
 from app.schemas import LoginRequest, LoginResponse, LogoutResponse, UserRead
+
+# US-003: distinct from AUTH_INVALID_CREDENTIALS. AC-010's generic-message rule covers a
+# wrong email or password; it says nothing about telling a correctly-authenticating but
+# unverified visitor to go verify their email, which is ordinary, unobjectionable UX.
+_UNVERIFIED_MESSAGE = "Please verify your email before signing in."
 
 router = APIRouter(tags=["Auth"])
 
@@ -62,12 +74,13 @@ def login(body: LoginRequest, db: Annotated[Session, Depends(get_db)]) -> LoginR
     """
     email = body.email.strip()
     user = find_user(db, email)
-    wrong_credentials = (
-        user is None
-        or user.status != USER_STATUS_ACTIVE
-        or not verify_password(body.password, user.password_hash or "")
-    )
-    if wrong_credentials:
+    password_ok = user is not None and verify_password(body.password, user.password_hash or "")
+    if not password_ok:
+        raise HTTPException(AUTH_INVALID_CREDENTIALS.status_code, AUTH_INVALID_CREDENTIALS.message)
+    assert user is not None  # password_ok is only True when user is not None
+    if user.status == USER_STATUS_UNVERIFIED:
+        raise HTTPException(AUTH_INVALID_CREDENTIALS.status_code, _UNVERIFIED_MESSAGE)
+    if user.status != USER_STATUS_ACTIVE:
         raise HTTPException(AUTH_INVALID_CREDENTIALS.status_code, AUTH_INVALID_CREDENTIALS.message)
     token = issue_session(db, user)
     db.commit()
