@@ -215,6 +215,78 @@ describe("Profile - editing my profile", () => {
   });
 });
 
+describe("Profile - editing my own posts", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.PUT).mockReset();
+  });
+
+  it("[AC-023] lets me edit one of my own posts and marks it edited", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: profile(),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    const user = userEvent.setup();
+    renderScreen();
+    await goToMyProfile(user);
+
+    const original = await screen.findByText(/Shipped the handle rename flow this morning/);
+    expect(original).toBeInTheDocument();
+
+    const editButtons = screen.getAllByRole("button", { name: "Edit" });
+    await user.click(editButtons[0]);
+
+    const textarea = await screen.findByLabelText("Edit your post");
+    await user.clear(textarea);
+    await user.type(textarea, "Shipped the handle rename flow, with a fix for the edge case.");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(
+      await screen.findByText("Shipped the handle rename flow, with a fix for the edge case."),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Edited").length).toBeGreaterThan(0);
+  });
+
+  it("[AC-023] rejects an edit over the same 280 character limit as creation", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: profile(),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    const user = userEvent.setup();
+    renderScreen();
+    await goToMyProfile(user);
+
+    const editButtons = await screen.findAllByRole("button", { name: "Edit" });
+    await user.click(editButtons[0]);
+
+    const textarea = await screen.findByLabelText("Edit your post");
+    await user.clear(textarea);
+    await user.type(textarea, "x".repeat(281));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(
+      await screen.findByText("That is 281 characters. Trim it to 280 or fewer."),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-024] offers no edit option on a post authored by someone else", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: profile(),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    renderScreen();
+
+    await screen.findByText(/Repainted the Line 11 night map/);
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  });
+});
+
 describe("Profile - viewing another user's public profile", () => {
   beforeEach(() => {
     vi.mocked(api.GET).mockReset();
