@@ -5,155 +5,185 @@
 <!-- sdlc:auto:start narrative -->
 ## Summary
 
-### REQ-TECH-001 · approved · source: requirements:technology_stack
+### REQ-TECH-STACK · approved · source: requirements:technology stack
 
-Product owner approved a fixed technology stack: FastAPI backend, AWS cloud, PostgreSQL database, React frontend. Implementation must design against exactly these, no substitutions.
+Product owner approved an exact technology stack: FastAPI backend, AWS cloud, PostgreSQL database, React frontend.
 
-Backend: FastAPI 0.115 -- handles standard web requests (register/verify, post, follow, like, reply, report, admin removal/ban); async nature suits fanning out notifications and talking to email/image storage without stalling; Python leaves room for future AI content filtering. Cloud: AWS -- hosts the app and provides S3 object storage for images, global data centres and a CDN for a free, broadly global audience, pay-for-use. Database: PostgreSQL 16 -- models the app's connected-record data (follows, likes, threaded replies, reports, blocks) with consistency guarantees, native hashtag/keyword search, and headroom to a small-to-moderate audience. Frontend: React 19 -- supports a busy, constantly-updating responsive web app (feed, likes, threaded replies, reposts, notification tray) in mobile and desktop browsers, web-only (no native app), widest developer pool.
+Backend: FastAPI 0.115 -- handles standard web requests (register/verify, post, follow, like, reply, report, admin moderation) and suits async fan-out of notifications and calls to email/image storage; Python leaves room for future AI content filtering. Cloud: AWS -- hosts the app and provides S3 object storage for image uploads, global data centres and a CDN for fast worldwide image delivery, pay-for-use. Database: PostgreSQL 16 -- models the connected-record domain (follows, likes, threaded replies, reports, blocks) with consistency guarantees, native hashtag/keyword search, and headroom past a small-to-moderate audience. Frontend: React 19 -- suits a busy, constantly-updating responsive web app (feed, likes, replies, reposts, notification tray) across mobile and desktop browsers, web-only (no native app), with the widest developer pool.
 
-### REQ-SVC-001 · approved · source: requirements:services
+### REQ-SERVICES · approved · source: requirements:services
 
-Five runtime services were approved for the build: S3 file storage, SendGrid email, Meilisearch search, and Redis for both caching and queueing.
+Five runtime services approved: S3 file storage, SendGrid email, Meilisearch search, and Redis for both caching and queuing.
 
-File storage: Amazon S3 (saas; env AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, S3_BUCKET) -- stores post images and avatars cheaply and globally. Email: SendGrid (saas; env SENDGRID_API_KEY) -- delivers registration verification and optional alert emails reliably, avoiding spam folders. Search: Meilisearch (container getmeili/meilisearch:v1.10.3) -- instant, typo-tolerant search over posts/hashtags/people for explore/search. Cache: Redis (container redis:7-alpine) -- caches home/explore feeds and backs rate-limiting. Queue: Redis as a queue (container redis:7-alpine) -- runs verification/notification email sending and notification fan-out in the background. Required API keys/env vars: AWS_ACCESS_KEY_ID, AWS_REGION, AWS_SECRET_ACCESS_KEY, REDIS_URL, S3_BUCKET, SENDGRID_API_KEY.
+File storage: Amazon S3 (saas; env AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, S3_BUCKET) -- stores post images and avatars cheaply, served globally. Email: SendGrid (saas; env SENDGRID_API_KEY) -- delivers verification links and optional follower/like/reply alert emails reliably. Search: Meilisearch (container getmeili/meilisearch:v1.10.3) -- instant, typo-tolerant search over posts/hashtags/people. Cache: Redis (container redis:7-alpine) -- caches home/explore feeds and backs rate limiting. Queue: Redis as a queue (container redis:7-alpine) -- runs email sending and notification fan-out off the request path. Required API keys/env vars: AWS_ACCESS_KEY_ID, AWS_REGION, AWS_SECRET_ACCESS_KEY, REDIS_URL, S3_BUCKET, SENDGRID_API_KEY (store actual values only as secrets, e.g. <aws-secret-access-key>, <sendgrid-api-key>, never in plain text).
 
-### REQ-SCOPE-001 · approved · source: requirements:scope
+**Related:** REQ-TECH-STACK
 
-Defines the v1 delivery boundary: a lightweight, free, web-only social app with the capabilities listed, explicitly excluding several higher-risk or larger features.
+### REQ-SCOPE · approved · source: requirements:scope
 
-In scope: email & password self-registration; editable public profile (@handle, display name, bio, avatar); short text posts with optional images; editing/deleting own posts; one-way follow/unfollow; reverse-chronological home feed; liking posts; threaded comments/replies; reposts/shares; hashtags; viewing public profiles; S3 image storage; 13+ self-attestation at sign-up. Out of scope: short video posting/hosting; direct 1:1 messaging; automatic AI content filtering/scanning; under-13/COPPA parental-consent flows; native mobile apps and mobile push notifications. Delivery scope: lightweight; requirements version 1.
+Delivery scope is lightweight v1: core social features are in scope; video, DMs, AI moderation, COPPA flows and native apps are explicitly out.
 
-### REQ-FEAT-SIGNIN · approved · source: requirements:functional:sign-in-accounts
+In scope: email & password self-registration; editable public profile (@handle, display name, bio, avatar); short text posts with optional images; editing/deleting own posts; one-way follow/unfollow; reverse-chronological home feed; liking; threaded comments/replies; reposts/shares; hashtags; viewing public profiles; S3-stored images; 13+ self-attestation at sign-up. Out of scope: short video posting/hosting; direct 1:1 messaging; automatic AI content filtering/scanning; under-13/parental-consent (COPPA) flows; native mobile apps and mobile push notifications.
+
+**Related:** REQ-TECH-STACK, REQ-SERVICES
+
+### REQ-FEAT-SIGNIN · approved · source: requirements:Sign-in & accounts
 
 Covers self-registration, 13+ age self-attestation, email verification, and sign-in/sign-out.
 
-Register with email and password: unique well-formed email + strength-checked password creates an unverified account; duplicate email, blank field, malformed email or weak password rejected with clear validation message. Confirm minimum age at sign-up: visitor must confirm 13+ to complete registration, else reminded of the minimum age; attestation is recorded on confirm. Verify email address: unique verification link emailed on registration; valid unexpired link marks account verified; expired/used link rejected with resend option. Sign in and sign out: verified users sign in to reach home feed and can sign out; incorrect credentials refused with a generic message not revealing which field was wrong.
+Register with email and password: unique well-formed email + password meeting strength rules creates an unverified account; duplicate email, blank field, malformed email or weak password is rejected with a clear message. Confirm minimum age at sign-up: registration cannot complete without confirming 13+; attestation is recorded when confirmed. Verify email address: a unique verification link is emailed on registration; a valid unexpired link verifies the account; an expired or used link is rejected with a resend option. Sign in and sign out: verified users sign in to reach their home feed and can sign out; incorrect credentials get a generic refusal that does not reveal which field was wrong.
 
-### REQ-FEAT-PROFILE · approved · source: requirements:functional:your-profile
+### REQ-FEAT-PROFILE · approved · source: requirements:Your profile
 
 Covers editing one's own public profile and viewing others' public profiles.
 
-Edit my public profile: users set/edit @handle, display name, bio, avatar within limits, visible to all viewers; handles must be unique and use allowed characters; avatar stored in Amazon S3. View a public profile: anyone can view @handle, display name, bio, avatar, follower/following counts and posts newest-first; posts/interactions hidden where a block exists between viewer and profile owner.
+Edit my public profile: users set/edit @handle (unique, allowed characters), display name, bio and avatar within limits; avatar stored in Amazon S3; changes become visible to anyone viewing the profile. View a public profile: anyone can see a user's @handle, display name, bio, avatar, follower/following counts and posts newest-first; posts and interactions are hidden where a block exists between viewer and the profile owner.
 
-### REQ-FEAT-POSTS · approved · source: requirements:functional:posts-hashtags
+**Related:** REQ-SERVICES
 
-Covers creating, editing and deleting short text posts with optional images, and hashtagging.
+### REQ-FEAT-POSTS · approved · source: requirements:Posts & hashtags
 
-Create a short text post: signed-in users publish text within a character limit, optionally attaching an allowed-type/size image stored in S3; carries author/timestamp, appears on profile and followers' feeds; empty/over-limit posts rejected; no video attachments. Edit my own post: authors edit text/image within creation limits; update reflected everywhere and marked edited; no edit option shown on others' posts. Delete my own post: authors delete their own post after confirmation, removing its likes/reposts from profile, feeds and search; no delete option on others' posts (reserved to admins). Tag posts with hashtags: hashtags in post text become clickable links; opening a hashtag shows matching public posts reverse-chronologically.
+Covers creating, editing, deleting short text posts with optional images, and hashtag tagging/discovery.
 
-### REQ-FEAT-FOLLOWFEED · approved · source: requirements:functional:following-feeds
+Create a short text post: within character limit, optional image (allowed type/size) stored in S3; carries author/timestamp; appears on profile and followers' feeds; empty/over-limit posts rejected; video attachments not offered. Edit my own post: author edits text/image within creation limits; update reflects everywhere and is marked edited; no edit option shown on others' posts. Delete my own post: author deletes own post after confirmation, removing it and its likes/reposts from profile, feeds and search; no delete option on others' posts (reserved to admins). Tag posts with hashtags: hashtags become clickable links; opening one shows matching public posts newest-first.
+
+**Related:** REQ-SERVICES, REQ-SCOPE
+
+### REQ-FEAT-FEEDS · approved · source: requirements:Following & feeds
 
 Covers one-way follow/unfollow, the reverse-chronological home feed, and explore/search.
 
-Follow and unfollow accounts: users follow any non-blocked public account, updating follow lists/counts and adding future posts to home feed; unfollow removes account's posts from feed. Reverse-chronological home feed: strictly newest-first posts/reposts from followed accounts, no algorithmic ranking; empty-state prompt to explore/follow when nothing to show; blocked accounts' posts excluded. Explore and search: browse recent public posts independent of follows; search posts by text/hashtag and people by @handle/display name; clear no-results message when nothing matches.
+Follow and unfollow accounts: following a non-blocked public account updates lists/counts and surfaces future posts in the home feed; unfollowing reverses this. Reverse-chronological home feed: strictly newest-first posts/reposts from followed accounts, no algorithmic ranking; empty-state prompt when nothing to show; blocked accounts' posts excluded. Explore and search: browse recent public posts independent of follows; search matching posts by text/hashtag and people by @handle/display name; clear no-results message when nothing matches.
 
-### REQ-FEAT-INTERACT · approved · source: requirements:functional:post-interactions
+**Related:** REQ-SERVICES
 
-Covers liking, threaded comments/replies, and reposting.
+### REQ-FEAT-INTERACTIONS · approved · source: requirements:Post interactions
 
-Like and unlike a post: liking increases like count and records the like; unliking decreases it; author may be notified. Comment and reply in threads: users comment and reply to comments as nested threaded replies within an allowed length; relevant author may get a reply notification; authors can delete their own comments/replies, removing them from the thread. Repost and undo repost: reposting shares a post to followers attributed as reposted-by, increasing repost count; undoing removes it from followers' feeds and decreases the count.
+Covers liking/unliking, threaded comments and replies, and reposting/undoing reposts.
 
-### REQ-FEAT-NOTIFY · approved · source: requirements:functional:notifications
+Like and unlike a post: liking increases like count and records the like, with possible author notification; unliking reverses it. Comment and reply in threads: comments and nested threaded replies within an allowed length, with possible notifications to relevant authors; users can delete comments/replies they authored. Repost and undo repost: reposting attributes the post to the reposter in followers' feeds and increases the original's repost count; undoing removes it and decreases the count.
 
-Covers in-app activity notifications and optional email notifications.
+### REQ-FEAT-NOTIFICATIONS · approved · source: requirements:Notifications
 
-In-app activity notifications: users notified in-app on new follows, likes and replies; notifications list shows who/what and marks items read; notifications from blocked users are not shown. Control email notifications: users opt in/out in settings, preference applies going forward; when enabled, notifiable events also send email; mobile push notifications are not offered.
+Covers in-app activity notifications and an opt-in/out email notification preference.
 
-### REQ-FEAT-SAFETY · approved · source: requirements:functional:safety-moderation
+In-app activity notifications: notify on new follow, like on a post, or reply to a post/comment; the notifications list shows who caused each and what it relates to, marks them read, and excludes notifications from blocked users. Control email notifications: users opt in/out of email notifications in settings; when enabled, notifiable events also send an email; mobile push notifications are not offered.
 
-Covers user blocking, reporting, and the admin moderation queue and enforcement actions.
+**Related:** REQ-SERVICES
 
-Block and unblock a user: blocking stops the other user following/interacting and hides each other's posts/notifications; unblocking restores normal visibility/interaction. Report a post or account: users submit a reasoned report, recorded and queued for admin review with confirmation; duplicate reports on the same target are acknowledged without creating a second open report. Admin review queue: admins see the queue of reports with reported content, reporter's reason and reported user; non-admins are denied access. Remove content and suspend or ban: admins remove reported posts/comments from all feeds/profiles/search and resolve the report; can suspend or ban a user, restricting access, ending active sessions, and preventing sign-in while restricted.
+### REQ-FEAT-SAFETY · approved · source: requirements:Safety & moderation
 
-### REQ-FEAT-PLATFORM · approved · source: requirements:functional:using-the-app
+Covers user blocking/unblocking, reporting, an admin review queue, and admin content removal/suspension/ban powers.
 
-Covers the responsive, mobile/desktop-browser delivery model and the free-to-use commitment.
+Block and unblock a user: blocking stops the other user following or interacting and hides each other's posts/notifications; unblocking restores normal visibility. Report a post or account: a reasoned report is recorded and queued for admin review with confirmation; repeat reports on the same target are acknowledged without duplicating an open report. Admin review queue: administrators see reported content, reporter's reason and reported user in a dedicated interface; non-admins are denied access. Remove content and suspend or ban: administrators can remove reported posts/comments from all feeds/profiles/search and resolve the report, and can suspend or ban a user, ending active sessions and preventing sign-in while restricted.
 
-Responsive web app: delivered as a responsive, mobile-friendly web app usable in mobile and desktop browsers; all core actions work without a native app. Free to use: all features available without payment; users are never asked to pay, subscribe, or shown ads for core actions like posting, following and interacting.
+### REQ-FEAT-PLATFORM · approved · source: requirements:Using the app
 
-### NFR-001 · approved · source: requirements:nfr:NFR-001
+Covers the responsive, mobile-and-desktop web delivery model and free-to-use requirement.
 
-[security] Passwords must be stored only as a salted hash, never in plain text or any reversible/readable form anywhere, including admin/support views.
+Responsive web app: delivered as a responsive, mobile-friendly web application usable on mobile and desktop browsers, with all core actions working without a native app. Free to use: all features are available without payment; users are never asked to pay, subscribe, or shown ads for core actions such as posting, following and interacting.
 
-User passwords are stored only as a salted hash and never in plain text or any reversible form, and they are never displayed or retrievable in readable form in any admin or support view.
+**Related:** REQ-SCOPE
 
-### NFR-002 · approved · source: requirements:nfr:NFR-002
+### NFR-001 · approved · source: requirements:NFR-001
 
-[security] Sessions must expire on idle timeout, sign-out, and account suspension/ban.
+[security] Passwords are stored only as a salted hash.
 
-A signed-in session expires after its configured period of idle time and requires signing in again; signing out immediately ends the session; suspending or banning an account ends its active sessions and prevents sign-in while the restriction applies.
+User passwords are stored only as a salted hash, never in plain text or any reversible form, and are never displayed or retrievable in readable form in any admin or support view.
 
-### NFR-003 · approved · source: requirements:nfr:NFR-003
+### NFR-002 · approved · source: requirements:NFR-002
 
-[security] Failed sign-in must show a generic message, not revealing which field was wrong.
+[security] Sessions end when expected.
+
+A signed-in session expires after its configured idle period and requires re-authentication; signing out immediately ends the session; suspending or banning an account ends its active sessions and prevents sign-in while the restriction applies.
+
+### NFR-003 · approved · source: requirements:NFR-003
+
+[security] Generic sign-in failure message.
 
 A failed sign-in is refused with a generic message that does not reveal whether the email or the password was wrong.
 
-### NFR-004 · approved · source: requirements:nfr:NFR-004
+### NFR-004 · approved · source: requirements:NFR-004
 
-[security] Open endpoints (registration, posting, interactions) must be rate-limited to blunt spam/abuse.
+[security] Rate limiting on open endpoints.
 
 Because sign-up is free and open to the public, registration, posting and interaction requests are rate-limited to blunt spam and abuse.
 
-### NFR-005 · approved · source: requirements:nfr:NFR-005
+### NFR-005 · approved · source: requirements:NFR-005
 
-[security] Moderation tools and actions must be restricted to administrators only.
+[security] Moderation tools limited to administrators.
 
-The moderation and review interface and the actions to remove content or suspend/ban users are accessible only to administrators, and any non-admin attempt to reach them is denied.
+The moderation/review interface and the actions to remove content or suspend/ban users are accessible only to administrators; non-admin attempts to reach them are denied.
 
-### NFR-006 · approved · source: requirements:nfr:NFR-006
+### NFR-006 · approved · source: requirements:NFR-006
 
-[privacy] Blocks must hide both users from each other everywhere in the app.
+[privacy] Blocks hide users from each other everywhere.
 
-When a block is in place between two users, neither sees the other's posts, interactions or notifications anywhere in the app, including profiles, the home feed, explore and the notifications list.
+When a block is in place between two users, neither sees the other's posts, interactions or notifications anywhere in the app, including profiles, home feed, explore and notifications list.
 
-### NFR-007 · approved · source: requirements:nfr:NFR-007
+### NFR-007 · approved · source: requirements:NFR-007
 
-[performance] Home and explore feeds must stay fast under load via caching, reducing database load.
+[performance] Fast feeds under load via caching.
 
-The home and explore feeds, which are read far more often than they change, stay fast while scrolling by serving cached results so load is kept off the database as the audience grows.
+The home and explore feeds, read far more often than they change, stay fast while scrolling by serving cached results, keeping load off PostgreSQL as the audience grows.
 
-### NFR-008 · approved · source: requirements:nfr:NFR-008
+**Related:** REQ-SERVICES
 
-[performance] Emails and notification fan-out must be processed in the background, off the request path.
+### NFR-008 · approved · source: requirements:NFR-008
+
+[performance] Emails and notifications are processed in the background.
 
 Verification and notification emails and the fan-out of new-follower, like and reply alerts are processed in the background, off the request path, so the user is not left waiting after an action.
 
-### NFR-009 · approved · source: requirements:nfr:NFR-009
+**Related:** REQ-SERVICES
 
-[performance] Images and avatars must be served quickly to a global audience via a CDN.
+### NFR-009 · approved · source: requirements:NFR-009
+
+[performance] Fast global image delivery via CDN.
 
 Post images and avatars are served quickly to a broadly global audience through a content delivery network rather than from the app server or database.
 
-### NFR-010 · approved · source: requirements:nfr:NFR-010
+**Related:** REQ-TECH-STACK
 
-[usability] Search must be fast and typo-tolerant for handles and display names.
+### NFR-010 · approved · source: requirements:NFR-010
+
+[usability] Fast, typo-tolerant search.
 
 Search returns matching posts and people quickly and tolerates typos when matching @handles and display names.
 
-### NFR-011 · approved · source: requirements:nfr:NFR-011
+**Related:** REQ-SERVICES
 
-[compatibility] All core screens must adapt to mobile and desktop browsers; no native app provided.
+### NFR-011 · approved · source: requirements:NFR-011
+
+[compatibility] Works on mobile and desktop browsers.
 
 All core screens adapt their layout to both small mobile screens and larger desktop screens and remain fully usable in a web browser, with no native mobile app provided.
 
-### NFR-012 · approved · source: requirements:nfr:NFR-012
+**Related:** REQ-FEAT-PLATFORM
 
-[scalability] The app must be sized for a small-to-moderate global audience without needing redesign.
+### NFR-012 · approved · source: requirements:NFR-012
+
+[scalability] Supports a small-to-moderate global audience.
 
 As a lightweight launch, the app is sized to serve and grow with a small-to-moderate, broadly global audience without needing to be redesigned.
 
-### NFR-013 · approved · source: requirements:nfr:NFR-013
+**Related:** REQ-SCOPE
 
-[compliance, accepted risk] Minimum age is enforced only by self-attestation; no real age verification or COPPA parental-consent flows in v1.
+### NFR-013 · approved · source: requirements:NFR-013
 
-The 13-and-over minimum age is enforced only by the user's self-attestation at sign-up; no real age verification and no under-13 or parental-consent (COPPA) flows are provided in this version. Flagged as an accepted risk in the requirements input.
+[compliance] (accepted risk) Minimum age by self-attestation only.
 
-### NFR-014 · approved · source: requirements:nfr:NFR-014
+The 13-and-over minimum age is enforced only by the user's self-attestation at sign-up; no real age verification and no under-13 or parental-consent (COPPA) flows are provided in this version. Recorded as an accepted risk by the product owner.
 
-[security, accepted risk] No automated/AI content scanning; safety relies on blocking, reporting and manual admin review only.
+**Related:** REQ-SCOPE
 
-Content safety relies on user blocking, user reports and manual admin review only; automated or AI scanning and filtering of posts is not included in this version. Flagged as an accepted risk in the requirements input.
+### NFR-014 · approved · source: requirements:NFR-014
+
+[security] (accepted risk) No automated content scanning.
+
+Content safety relies on user blocking, user reports and manual admin review only; automated or AI scanning and filtering of posts is not included in this version. Recorded as an accepted risk by the product owner.
+
+**Related:** REQ-SCOPE
 <!-- sdlc:auto:end narrative -->
 
 <!-- sdlc:auto:start summary -->

@@ -5,7 +5,7 @@
 <!-- sdlc:auto:start narrative -->
 ### EPIC-001 · approved · source: planning:EPIC-001
 
-Self-registration with email and password, email verification, 13+ age self-attestation, and secure sign-in/session management.
+Accounts & Authentication: self-registration with email/password, email verification, 13+ age self-attestation, and secure sign-in/session management.
 
 Covers the assumption that registration uses email + password with email verification, and that under-13 users and COPPA parental-consent flows are out of scope (13+ minimum enforced only by self-attestation).
 
@@ -13,7 +13,7 @@ Covers the assumption that registration uses email + password with email verific
 
 ### EPIC-002 · approved · source: planning:EPIC-002
 
-Each user has an editable, public-by-default profile with an @handle, display name, bio and avatar; other users can view any public profile.
+User Profiles: each user has an editable, public-by-default profile (@handle, display name, bio, avatar); others can view any public profile.
 
 Avatar images are stored in Amazon S3.
 
@@ -21,7 +21,7 @@ Avatar images are stored in Amazon S3.
 
 ### EPIC-003 · approved · source: planning:EPIC-003
 
-Creating short text posts with optional images, editing and deleting your own posts, and tagging posts with hashtags.
+Posts & Hashtags: creating short text posts with optional images, editing and deleting your own posts, and tagging posts with hashtags.
 
 Uploaded images are stored in Amazon S3. Video posting and hosting are out of scope for this version.
 
@@ -29,29 +29,29 @@ Uploaded images are stored in Amazon S3. Video posting and hosting are out of sc
 
 ### EPIC-004 · approved · source: planning:EPIC-004
 
-One-way follow/unfollow of any account, a reverse-chronological home feed from followed accounts, and an explore/search view.
+Follow Graph & Feeds: one-way follow/unfollow, a reverse-chronological home feed, and an explore/search view for discovering content and people.
 
-The home feed uses no algorithmic ranking in v1 (open assumption surfaced in the epic).
+The home feed uses no algorithmic ranking in v1 (open assumption surfaced here).
 
 **Related:** US-012, US-013, US-014
 
 ### EPIC-005 · approved · source: planning:EPIC-005
 
-Social interactions on posts: liking, threaded comments and replies, and reposts/shares.
+Post Interactions: social interactions on posts -- liking, threaded comments and replies, and reposts/shares.
 
 **Related:** US-015, US-016, US-017
 
 ### EPIC-006 · approved · source: planning:EPIC-006
 
-In-app notifications for new followers, likes and replies, with email notifications optional.
+Notifications: in-app notifications for new followers, likes and replies, with email notifications optional.
 
-Mobile push notifications are out of scope (open assumption surfaced in the epic).
+Mobile push notifications are out of scope (open assumption surfaced here).
 
 **Related:** US-018, US-019
 
 ### EPIC-007 · approved · source: planning:EPIC-007
 
-User-driven safety through blocking and reporting, plus an admin role with a review interface to remove content and suspend or ban users.
+Safety & Moderation: user-driven blocking and reporting, plus an admin role with a review interface to remove content and suspend/ban users.
 
 Suspension/ban ends the affected user's sessions. Automated/AI content filtering is out of scope for this version.
 
@@ -59,49 +59,49 @@ Suspension/ban ends the affected user's sessions. Automated/AI content filtering
 
 ### EPIC-008 · approved · source: planning:EPIC-008
 
-Cross-cutting delivery expectations: a responsive mobile-friendly web application, free to use with no payments, subscriptions or ads.
+Platform, Delivery & Access: a responsive mobile-friendly web application that is free to use, with no payments, subscriptions or ads in v1.
 
-Native mobile apps are out of scope (open assumption surfaced in the epic). The audience is broadly global and English-first.
+Native mobile apps are out of scope (open assumption surfaced here). The audience is broadly global and English-first.
 
 **Related:** US-024, US-025
 
-### SPRINT-1 · approved · source: planning:plan:Sprint 1
+### SPR-1 · approved · source: plan:Sprint 1
 
-First sprint targets account creation, email verification, secure sign-in/out and password hashing. Capacity 20 points.
+Sprint 1 goal: account creation, email verification, secure sign-in/out and password hashing.
 
-Goal: 'Account creation, email verification, secure sign-in/out and password hashing'. Goal text maps thematically to EPIC-001 (US-001 to US-005); the plan input does not give an explicit item-to-sprint assignment table, so this mapping is inferred from the sprint goal wording rather than stated directly.
+Capacity 20. Items: US-001 Self-register with email and password (5 pts, backend-agent); US-002 Confirm I am 13 or older at sign-up (2 pts, frontend-agent); US-003 Verify my email address (5 pts, backend-agent); US-004 Sign in and sign out securely (5 pts, backend-agent); US-005 Keep my password protected (2 pts, security-agent).
 
-**Related:** EPIC-001
+**Related:** EPIC-001, US-001, US-002, US-003, US-004, US-005
 
-### SPRINT-2 · approved · source: planning:plan:Sprint 2
+### SPR-2 · approved · source: plan:Sprint 2
 
-Second sprint targets public profiles with avatar storage and core post create/edit/delete. Capacity 20 points.
+Sprint 2 goal: public profiles with avatar storage and core post create/edit/delete.
 
-Goal: 'Public profiles with avatar storage and core post create/edit/delete'. Goal text maps thematically to EPIC-002 (US-006, US-007) and the non-hashtag parts of EPIC-003 (US-008, US-009, US-010); US-011 (hashtags) is addressed later per the Sprint 3 goal. The plan input does not give an explicit item-to-sprint assignment table, so this mapping is inferred from the sprint goal wording.
+Capacity 20. Items: US-006 Edit my public profile (5 pts, integration-agent); US-007 View another user's public profile (3 pts, frontend-agent); US-008 Create a short text post with an optional image (5 pts, backend-agent); US-009 Edit my own post (3 pts, backend-agent); US-010 Delete my own post (3 pts, backend-agent).
 
-**Related:** EPIC-002, US-008, US-009, US-010
+**Related:** EPIC-002, EPIC-003, US-006, US-007, US-008, US-009, US-010
 
-### SPRINT-3 · approved · source: planning:plan:Sprint 3
+### SPR-3 · approved · source: plan:Sprint 3
 
-Third sprint targets hashtags, the follow graph, a cached home feed, and explore/search. Capacity 20 points.
+Sprint 3 goal: hashtags, follow graph, cached home feed and explore/search.
 
-Goal: 'Hashtags, follow graph, cached home feed and explore/search'. Goal text maps thematically to US-011 (hashtags) and EPIC-004 (US-012, US-013, US-014). The plan input does not give an explicit item-to-sprint assignment table, so this mapping is inferred from the sprint goal wording.
+Capacity 20. Items: US-011 Tag posts with hashtags (3 pts, backend-agent); US-012 Follow and unfollow any account (3 pts, backend-agent); US-013 View my reverse-chronological home feed (5 pts, backend-agent); US-014 Explore and search recent posts and people (5 pts, integration-agent).
 
-**Related:** US-011, EPIC-004
+**Related:** EPIC-003, EPIC-004, US-011, US-012, US-013, US-014
 
-### SPRINT-4 · approved · source: planning:plan:Sprint 4
+### SPR-4 · approved · source: plan:Sprint 4
 
-Fourth sprint targets likes, threaded comments, reposts, and notifications (in-app and email). Capacity 20 points.
+Sprint 4 goal: likes, threaded comments, reposts and notifications (in-app + email).
 
-Goal: 'Likes, threaded comments, reposts and notifications (in-app + email)'. Goal text maps thematically to EPIC-005 (US-015, US-016, US-017) and EPIC-006 (US-018, US-019). The plan input does not give an explicit item-to-sprint assignment table, so this mapping is inferred from the sprint goal wording.
+Capacity 20. Items: US-015 Like and unlike a post (3 pts, backend-agent); US-016 Comment and reply in threads (5 pts, backend-agent); US-017 Repost/share a post (3 pts, backend-agent); US-018 Receive in-app notifications for key activity (5 pts, backend-agent); US-019 Control optional email notifications (3 pts, integration-agent).
 
-**Related:** EPIC-005, EPIC-006
+**Related:** EPIC-005, EPIC-006, US-015, US-016, US-017, US-018, US-019
 
-### SPRINT-5 · approved · source: planning:plan:Sprint 5
+### SPR-5 · approved · source: plan:Sprint 5
 
-Fifth sprint targets blocking, reporting, admin moderation, and platform-wide responsiveness/free-use checks. Capacity 20 points.
+Sprint 5 goal: blocking, reporting, admin moderation and platform-wide responsiveness/free-use checks.
 
-Goal: 'Blocking, reporting, admin moderation and platform-wide responsiveness/free-use checks'. Goal text maps thematically to EPIC-007 (US-020 to US-023) and EPIC-008 (US-024, US-025). The plan input does not give an explicit item-to-sprint assignment table, so this mapping is inferred from the sprint goal wording.
+Capacity 20. Items: US-020 Block and unblock a user (3 pts, backend-agent); US-021 Report a post or account (3 pts, backend-agent); US-022 Review reports in an admin interface (5 pts, security-agent); US-023 Remove content and suspend or ban users (5 pts, security-agent); US-024 Use the app on any device via a responsive web browser (5 pts, frontend-agent); US-025 Use the app free of charge (1 pt, qa-agent).
 
-**Related:** EPIC-007, EPIC-008
+**Related:** EPIC-007, EPIC-008, US-020, US-021, US-022, US-023, US-024, US-025
 <!-- sdlc:auto:end narrative -->

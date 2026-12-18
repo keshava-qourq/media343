@@ -3,8 +3,7 @@
 > Maintained by QuorQ AI SDLC. Text between `sdlc:auto` markers is regenerated; anything outside them is yours and is kept.
 
 <!-- sdlc:auto:start health -->
-- Backend: `https://100-21-187-125.sslip.io/apps/6abfff81ddfe/health`
-- Frontend: https://p6abfff81ddfe.d3j61xaup4zgrx.amplifyapp.com
+_Not deployed yet._
 <!-- sdlc:auto:end health -->
 
 <!-- sdlc:auto:start deploy -->
@@ -13,12 +12,12 @@ Push to `main` to run `.github/workflows/deploy.yml`, or start a deployment from
 
 <!-- sdlc:auto:start rollback -->
 Redeploy the last good version from the platform's Deployment tab, or revert the offending commit on `main` — the workflow redeploys.
-
-**Last live version:** d772029c6f20 (`d772029`)
 <!-- sdlc:auto:end rollback -->
 
 <!-- sdlc:auto:start recent-failures -->
-_No failed deployments recorded._
+| Date | Version | Summary |
+|---|---|---|
+| 2026-12-18 | e4d859b472a2 | The deploy workflow did not finish successfully. Its log on GitHub says what stopped it. |
 <!-- sdlc:auto:end recent-failures -->
 
 ## Contacts and escalation
