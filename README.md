@@ -37,3 +37,14 @@ ruff format .
 long a session may sit idle before it must sign in again (AC-012); `POST /auth/logout`
 ends it immediately, and suspending or banning an account ends its sessions and blocks
 sign-in while the restriction applies.
+
+### Profile (US-006)
+
+`GET /me` returns the signed-in user's handle, display name, bio and avatar.
+`PATCH /me` saves any of handle, display name and bio (each optional; an omitted
+one is left as it is): a handle must be 3-20 lowercase letters/digits/underscores
+and not already taken, a display name at most 50 characters, a bio at most 280.
+`POST /me/avatar` uploads an avatar image (PNG/JPEG/GIF/WEBP, 5MB or smaller) as
+multipart form data under `file`; it is stored in Amazon S3 (`AVATAR_S3_BUCKET`)
+and served from the CDN domain named by `AVATAR_CDN_BASE_URL` (see
+`.env.example`), never from the app server, so avatars load quickly worldwide.

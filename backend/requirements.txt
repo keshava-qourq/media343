@@ -7,6 +7,8 @@ psycopg[binary]==3.2.3
 alembic==1.13.3
 bcrypt==4.2.1
 PyJWT==2.9.0
+# US-006: avatar uploads to S3 (app/storage.py).
+boto3==1.35.36
 
 # Checks. The platform installs and runs this file before it reports that the
 # generated tests pass, so the test dependencies belong here rather than in a

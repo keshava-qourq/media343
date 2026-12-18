@@ -36,3 +36,44 @@ AUTH_SESSION_INVALID = ErrorCode(
     code="auth_session_invalid",
     message="Sign in again to continue.",
 )
+
+# US-006 / AC-016: the handle is syntactically wrong (disallowed characters or length)
+# versus already belonging to someone else are told apart so the caller can show the
+# right message, even though both refuse the same save.
+PROFILE_HANDLE_INVALID = ErrorCode(
+    status_code=422,
+    code="profile_handle_invalid",
+    message="Handle must be 3-20 characters: lowercase letters, numbers and underscores only.",
+)
+
+PROFILE_HANDLE_TAKEN = ErrorCode(
+    status_code=409,
+    code="profile_handle_taken",
+    message="That handle is already taken.",
+)
+
+# AC-015: the size limits on the other editable fields.
+PROFILE_DISPLAY_NAME_TOO_LONG = ErrorCode(
+    status_code=422,
+    code="profile_display_name_too_long",
+    message="Display name must be 50 characters or fewer.",
+)
+
+PROFILE_BIO_TOO_LONG = ErrorCode(
+    status_code=422,
+    code="profile_bio_too_long",
+    message="Bio must be 280 characters or fewer.",
+)
+
+# AC-017: the avatar upload's own limits.
+PROFILE_AVATAR_TOO_LARGE = ErrorCode(
+    status_code=422,
+    code="profile_avatar_too_large",
+    message="Avatar must be 5MB or smaller.",
+)
+
+PROFILE_AVATAR_INVALID_TYPE = ErrorCode(
+    status_code=422,
+    code="profile_avatar_invalid_type",
+    message="Avatar must be a PNG, JPEG, GIF or WEBP image.",
+)

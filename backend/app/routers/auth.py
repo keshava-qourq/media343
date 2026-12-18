@@ -59,7 +59,19 @@ def current_user(credentials: _Credentials, db: Annotated[Session, Depends(get_d
 
 
 def _profile(user: User) -> UserRead:
-    return UserRead(id=str(user.id), email=user.email, role=user.role)
+    # US-006: handle/display_name/bio/avatar_* are not yet columns on User; they are
+    # read defensively so this route's response model can already declare them for the
+    # frontend and test kit ahead of the profile-save work that adds the columns.
+    return UserRead(
+        id=str(user.id),
+        email=user.email,
+        role=user.role,
+        handle=getattr(user, "handle", None),
+        display_name=getattr(user, "display_name", None),
+        bio=getattr(user, "bio", None),
+        avatar_storage_key=getattr(user, "avatar_storage_key", None),
+        avatar_url=getattr(user, "avatar_url", None),
+    )
 
 
 @router.post(

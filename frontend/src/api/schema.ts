@@ -60,6 +60,24 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** Update Me */
+        patch: operations["update_me_me_patch"];
+        trace?: never;
+    };
+    "/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload My Avatar */
+        post: operations["upload_my_avatar_me_avatar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -87,6 +105,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Body_upload_my_avatar_me_avatar_post */
+        Body_upload_my_avatar_me_avatar_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -121,7 +147,26 @@ export interface components {
              */
             revoked: boolean;
         };
-        /** UserRead */
+        /**
+         * ProfileUpdateRequest
+         * @description PATCH /me body (US-006): every field is optional, so a caller may save just one
+         *     of them; an omitted field leaves the current value untouched. The handle is
+         *     validated and checked for uniqueness server-side (AC-016); display name and bio are
+         *     checked against their length limits (AC-015).
+         */
+        ProfileUpdateRequest: {
+            /** Handle */
+            handle?: string | null;
+            /** Displayname */
+            displayName?: string | null;
+            /** Bio */
+            bio?: string | null;
+        };
+        /**
+         * UserRead
+         * @description GET /me success body: the caller's own profile (US-006: handle, display name,
+         *     bio and avatar are optional until the owner has saved them).
+         */
         UserRead: {
             /** Id */
             id: string;
@@ -129,6 +174,16 @@ export interface components {
             email: string;
             /** Role */
             role: string;
+            /** Handle */
+            handle?: string | null;
+            /** Displayname */
+            displayName?: string | null;
+            /** Bio */
+            bio?: string | null;
+            /** Avatarstoragekey */
+            avatarStorageKey?: string | null;
+            /** Avatarurl */
+            avatarUrl?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -235,6 +290,75 @@ export interface operations {
             };
             /** @description Sign in again to continue. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_me_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRead"];
+                };
+            };
+            /** @description That handle is already taken. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bio must be 280 characters or fewer. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upload_my_avatar_me_avatar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_my_avatar_me_avatar_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRead"];
+                };
+            };
+            /** @description Avatar must be a PNG, JPEG, GIF or WEBP image. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

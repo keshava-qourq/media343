@@ -27,9 +27,30 @@ class UserCreate(ApiModel):
 
 
 class UserRead(ApiModel):
+    """GET /me success body: the caller's own profile (US-006: handle, display name,
+    bio and avatar are optional until the owner has saved them)."""
+
     id: str
     email: str
     role: str
+    handle: str | None = None
+    display_name: str | None = None
+    bio: str | None = None
+    # AC-017 / NFR-009: the S3 object key proves the image is actually stored in S3,
+    # while avatar_url is the separate CDN-fronted address the avatar is displayed from.
+    avatar_storage_key: str | None = None
+    avatar_url: str | None = None
+
+
+class ProfileUpdateRequest(ApiModel):
+    """PATCH /me body (US-006): every field is optional, so a caller may save just one
+    of them; an omitted field leaves the current value untouched. The handle is
+    validated and checked for uniqueness server-side (AC-016); display name and bio are
+    checked against their length limits (AC-015)."""
+
+    handle: str | None = None
+    display_name: str | None = None
+    bio: str | None = None
 
 
 class LoginRequest(ApiModel):

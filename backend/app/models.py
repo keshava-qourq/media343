@@ -23,6 +23,16 @@ class User(Base):
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, server_default=USER_STATUS_ACTIVE
     )
+    # US-006: all optional until the owner first saves their profile (AC-015).
+    # `handle` is unique (case-insensitively, enforced in the service) so AC-016 can
+    # refuse a taken or invalid one; avatar_storage_key proves the image really lives in
+    # S3 (AC-017) while avatar_url is the separate CDN address it is displayed from
+    # (NFR-009).
+    handle: Mapped[str | None] = mapped_column(String(20), nullable=True, unique=True)
+    display_name: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    bio: Mapped[str | None] = mapped_column(String(280), nullable=True)
+    avatar_storage_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    avatar_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
 
 
 class UserSession(Base):

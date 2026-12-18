@@ -1,0 +1,216 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+
+import { api } from "@/api/client";
+import Screen from "./Profile";
+
+vi.mock("@/api/client", () => ({
+  api: { GET: vi.fn(), PUT: vi.fn() },
+}));
+
+function renderScreen() {
+  return render(
+    <MemoryRouter>
+      <Screen />
+    </MemoryRouter>,
+  );
+}
+
+async function goToMyProfile(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Your profile" }));
+}
+
+async function goToEditTab(user: ReturnType<typeof userEvent.setup>) {
+  const buttons = screen.getAllByRole("button", { name: "Edit profile" });
+  await user.click(buttons[buttons.length - 1]);
+}
+
+function profile(overrides: Record<string, unknown> = {}) {
+  return {
+    id: crypto.randomUUID(),
+    email: "miranda@example.com",
+    role: "member",
+    handle: "mirandaokafor",
+    displayName: "Miranda Okafor",
+    bio: "Product writer in Bristol.",
+    avatarStorageKey: null,
+    avatarUrl: null,
+    ...overrides,
+  };
+}
+
+describe("Profile - editing my profile", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.PUT).mockReset();
+  });
+
+  it("[AC-015] loads the signed-in user's own profile through GET /me", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: profile(),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    const user = userEvent.setup();
+    renderScreen();
+    await goToMyProfile(user);
+
+    expect(api.GET).toHaveBeenCalledWith("/me");
+    await goToEditTab(user);
+
+    expect(await screen.findByLabelText("@handle")).toHaveValue("mirandaokafor");
+    expect(screen.getByLabelText("Display name")).toHaveValue("Miranda Okafor");
+    expect(screen.getByLabelText("Bio")).toHaveValue("Product writer in Bristol.");
+  });
+
+  it("[AC-015] shows an error and a retry when the profile fails to load", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: undefined,
+      error: { detail: "nope" },
+      response: { status: 500 },
+    } as never);
+
+    const user = userEvent.setup();
+    renderScreen();
+    await goToMyProfile(user);
+    await goToEditTab(user);
+
+    expect(
+      await screen.findByText("We could not load your profile. Try again."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("[AC-015] saves display name and bio and shows the server's updated profile", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: profile(),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+    vi.mocked(api.PUT).mockResolvedValue({
+      data: profile({ displayName: "Miranda O.", bio: "Edited bio." }),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    const user = userEvent.setup();
+    renderScreen();
+    await goToMyProfile(user);
+    await goToEditTab(user);
+
+    const name = await screen.findByLabelText("Display name");
+    await user.clear(name);
+    await user.type(name, "Miranda O.");
+    const bio = screen.getByLabelText("Bio");
+    await user.clear(bio);
+    await user.type(bio, "Edited bio.");
+
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+
+    await waitFor(() => {
+      expect(api.PUT).toHaveBeenCalledWith(
+        "/me",
+        expect.objectContaining({ body: expect.any(FormData) }),
+      );
+    });
+
+    expect(
+      await screen.findByText(
+        "@mirandaokafor is updated. Anyone opening your profile sees it now.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-016] rejects a handle with disallowed characters before calling the API", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: profile(),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    const user = userEvent.setup();
+    renderScreen();
+    await goToMyProfile(user);
+    await goToEditTab(user);
+
+    const handle = await screen.findByLabelText("@handle");
+    await user.clear(handle);
+    await user.type(handle, "no spaces!");
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+
+    expect(
+      await screen.findByText("Handles use letters, numbers and underscores, 3 to 15 characters."),
+    ).toBeInTheDocument();
+    expect(api.PUT).not.toHaveBeenCalled();
+  });
+
+  it("[AC-016] shows the server's unavailable-handle message when the handle is taken", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: profile(),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+    vi.mocked(api.PUT).mockResolvedValue({
+      data: undefined,
+      error: { detail: "@taken is already taken." },
+      response: { status: 409 },
+    } as never);
+
+    const user = userEvent.setup();
+    renderScreen();
+    await goToMyProfile(user);
+    await goToEditTab(user);
+
+    const handle = await screen.findByLabelText("@handle");
+    await user.clear(handle);
+    await user.type(handle, "taken");
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+
+    expect(await screen.findByText("@taken is already taken.")).toBeInTheDocument();
+  });
+
+  it("[AC-017] uploads the chosen avatar and displays the image at the URL the server returns", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: profile(),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+    vi.mocked(api.PUT).mockResolvedValue({
+      data: profile({
+        avatarStorageKey: "avatars/mirandaokafor.jpg",
+        avatarUrl: "https://cdn.example.com/avatars/mirandaokafor.jpg",
+      }),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    const user = userEvent.setup();
+    renderScreen();
+    await goToMyProfile(user);
+    await goToEditTab(user);
+
+    const fileInput = await screen.findByLabelText("Avatar file");
+    const file = new File(["img-bytes"], "me.jpg", { type: "image/jpeg" });
+    await user.upload(fileInput, file);
+
+    expect(
+      await screen.findByText("me.jpg is ready. It uploads to Amazon S3 when you save."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+
+    await waitFor(() => {
+      expect(api.PUT).toHaveBeenCalled();
+    });
+
+    const images = await screen.findAllByAltText("Miranda Okafor");
+    expect(
+      images.some(
+        (img) => img.getAttribute("src") === "https://cdn.example.com/avatars/mirandaokafor.jpg",
+      ),
+    ).toBe(true);
+  });
+});
