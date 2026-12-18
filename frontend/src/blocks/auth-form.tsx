@@ -58,12 +58,13 @@ const SCHEMAS: Record<AuthMode, z.ZodTypeAny> = {
   code: z.object({ code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code.") }),
 };
 
-const TITLES: Record<AuthMode | "done", string> = {
+const TITLES: Record<AuthMode | "done" | "registered", string> = {
   signin: "Sign in",
   register: "Create your account",
   reset: "Reset your password",
   code: "Enter your code",
   done: "You are in",
+  registered: "Check your email",
 };
 const SUBMIT: Record<AuthMode, string> = {
   signin: "Sign in",
@@ -82,7 +83,7 @@ export function AuthForm({
 }: AuthFormProps) {
   const cls = (slot: AuthFormSlot) => slotClass("AuthForm", slot, classNames);
   const uid = React.useId();
-  const [mode, setMode] = React.useState<AuthMode | "done">("signin");
+  const [mode, setMode] = React.useState<AuthMode | "done" | "registered">("signin");
   const [notice, setNotice] = React.useState("");
   const form = useForm<AuthValues>({
     // The schema follows the mode; react-hook-form reads the newest resolver on each submit.
@@ -92,7 +93,7 @@ export function AuthForm({
   const errors: FieldErrors<AuthValues> = form.formState.errors;
   const busy = form.formState.isSubmitting;
 
-  const go = (next: AuthMode | "done", message = "") => {
+  const go = (next: AuthMode | "done" | "registered", message = "") => {
     form.clearErrors();
     setNotice(message);
     setMode(next);
@@ -100,10 +101,17 @@ export function AuthForm({
   };
 
   const submit = form.handleSubmit(async (values) => {
-    if (mode === "done") return;
+    if (mode === "done" || mode === "registered") return;
     await onSubmit?.(mode, values);
     if (mode === "signin" && requireMfa) go("code", "We sent a code to " + values.email + ".");
     else if (mode === "reset") go("signin", "We sent a link to your email.");
+    else if (mode === "register")
+      go(
+        "registered",
+        "We sent a verification link to " +
+          values.email +
+          ". Open it to verify your account before you sign in.",
+      );
     else go("done");
   });
 
@@ -153,7 +161,7 @@ export function AuthForm({
         <p role="status" data-slot="notice" className={cls("notice")}>
           Signed in as {form.getValues("email") || "your account"}.
         </p>
-      ) : (
+      ) : mode === "registered" ? null : (
         <form data-slot="form" className={cls("form")} onSubmit={submit} noValidate>
           {mode === "register" ? field("name", "Full name", { autoComplete: "name" }) : null}
           {mode !== "code"
