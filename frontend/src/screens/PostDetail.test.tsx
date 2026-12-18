@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -96,5 +96,50 @@ describe("PostDetail - editing a post", () => {
 
     await waitFor(() => expect(api.GET).toHaveBeenCalledWith("/me"));
     expect(screen.queryByRole("button", { name: /Edit/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("PostDetail - deleting a post", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+  });
+
+  it("[AC-025] lets the author delete the post after confirming, removing it along with its likes and reposts", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: me("leila.builds"),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    const user = userEvent.setup();
+    renderScreen();
+
+    const article = await screen.findByRole("article", { name: "Post by Leila Okonkwo" });
+    await user.click(within(article).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("Delete this post?")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Delete post" }));
+
+    expect(await screen.findByText("Post deleted")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "It is off your profile, out of every feed and out of search, along with its 142 likes and 18 reposts. The replies went with it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-026] shows no delete option when viewing a post authored by someone else", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: me("nadia.reyes"),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    renderScreen();
+
+    const article = await screen.findByRole("article", { name: "Post by Leila Okonkwo" });
+    await waitFor(() => expect(api.GET).toHaveBeenCalledWith("/me"));
+    expect(within(article).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 });

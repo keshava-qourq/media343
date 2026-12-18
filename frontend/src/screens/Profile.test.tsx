@@ -285,6 +285,49 @@ describe("Profile - editing my own posts", () => {
     await screen.findByText(/Repainted the Line 11 night map/);
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   });
+
+  it("[AC-025] deletes one of my own posts after confirming, removing it from my profile feed", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: profile(),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    const user = userEvent.setup();
+    renderScreen();
+    await goToMyProfile(user);
+
+    const target = await screen.findByText(/Shipped the handle rename flow this morning/);
+    expect(target).toBeInTheDocument();
+
+    const deleteButtons = screen.getAllByRole("button", { name: "Delete" });
+    await user.click(deleteButtons[0]);
+
+    expect(
+      await screen.findByText(
+        "Delete this post? It goes from your profile, every feed and search, along with its likes and reposts.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Delete post" }));
+
+    expect(
+      screen.queryByText(/Shipped the handle rename flow this morning/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("[AC-026] offers no delete option on a post authored by someone else", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: profile(),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    renderScreen();
+
+    await screen.findByText(/Repainted the Line 11 night map/);
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+  });
 });
 
 describe("Profile - viewing another user's public profile", () => {
