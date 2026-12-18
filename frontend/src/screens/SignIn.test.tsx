@@ -58,7 +58,7 @@ describe("SignIn - registration form", () => {
 
     await waitFor(() => {
       expect(api.POST).toHaveBeenCalledWith("/auth/register", {
-        body: { email, password },
+        body: { email, password, ageConfirmed: true },
       });
     });
 
@@ -140,5 +140,49 @@ describe("SignIn - registration form", () => {
       await screen.findByText("Your password still misses one of the rules below."),
     ).toBeInTheDocument();
     expect(api.POST).not.toHaveBeenCalled();
+  });
+
+  it("[AC-004] blocks submission and reminds of the minimum age when unconfirmed", async () => {
+    const user = userEvent.setup();
+    const password = strongPassword();
+
+    renderScreen();
+    await goToRegisterTab(user);
+
+    await user.type(screen.getByLabelText("Email"), "someone@example.com");
+    await user.type(screen.getByLabelText("Password"), password);
+    await user.click(submitButton());
+
+    expect(
+      await screen.findByText("Confirm you are 13 or older. Media343 is for people 13 and up."),
+    ).toBeInTheDocument();
+    expect(api.POST).not.toHaveBeenCalled();
+  });
+
+  it("[AC-005] records the age attestation and proceeds with registration", async () => {
+    const user = userEvent.setup();
+    const password = strongPassword();
+    const email = "older.visitor@example.com";
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { email },
+      error: undefined,
+      response: { status: 201 },
+    } as never);
+
+    renderScreen();
+    await goToRegisterTab(user);
+
+    await user.type(screen.getByLabelText("Email"), email);
+    await user.type(screen.getByLabelText("Password"), password);
+    await user.click(screen.getByLabelText("I am 13 years old or older"));
+    await user.click(submitButton());
+
+    await waitFor(() => {
+      expect(api.POST).toHaveBeenCalledWith("/auth/register", {
+        body: { email, password, ageConfirmed: true },
+      });
+    });
+
+    expect(await screen.findByText("Check your email")).toBeInTheDocument();
   });
 });

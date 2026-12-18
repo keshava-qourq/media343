@@ -182,7 +182,7 @@ export default function Screen() {
     if (Object.keys(next).length) return;
     setBusy(true);
     const { data, error, response } = await api.POST("/auth/register", {
-      body: { email, password: reg.password },
+      body: { email, password: reg.password, ageConfirmed: reg.age },
     });
     setBusy(false);
     if (error) {
