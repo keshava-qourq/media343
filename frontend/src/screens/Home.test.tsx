@@ -68,4 +68,47 @@ describe("Home", () => {
     expect(await screen.findByText("Sign in screen")).toBeInTheDocument();
     expect(getSessionToken()).toBeNull();
   });
+
+  it("[AC-020] publishing a post from the composer puts it at the top of the feed with authorship and a timestamp", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.GET).mockResolvedValue({
+      data: { id: "u1", email: "member@example.com", role: "member" },
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    renderScreen();
+    await screen.findByText("member@example.com", { exact: false });
+
+    await user.type(
+      screen.getByTestId("post-composer-text"),
+      "Freshly fired mugs cooling on the shelf",
+    );
+    await user.click(screen.getByTestId("post-composer-submit"));
+
+    const feed = await screen.findByRole("region", { name: "Posts from accounts you follow" });
+    const firstPost = feed.querySelector("li");
+    expect(firstPost).toHaveTextContent("Freshly fired mugs cooling on the shelf");
+    expect(firstPost).toHaveTextContent("Hannah Vogel");
+    expect(firstPost).toHaveTextContent("Just now");
+    expect(await screen.findByText("Posted. It is at the top of your feed.")).toBeInTheDocument();
+  });
+
+  it("[AC-022] shows the composer's rejection message instead of adding a post", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.GET).mockResolvedValue({
+      data: { id: "u1", email: "member@example.com", role: "member" },
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    renderScreen();
+    await screen.findByText("member@example.com", { exact: false });
+
+    await user.click(screen.getByTestId("post-composer-submit"));
+
+    expect(
+      await screen.findByText("Write something or attach an image before posting."),
+    ).toBeInTheDocument();
+  });
 });
