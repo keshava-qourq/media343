@@ -1,5 +1,5 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
+
 import React from "react";
 
 import * as UI from "@/lib/ui";
@@ -8,9 +8,8 @@ import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataForm } from "@/blocks";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Textarea, Label, Avatar, Empty } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Check, X, FileText, Trash, Edit, Upload, ArrowLeft, AlertCircle, CheckCircle } = Icons;
 
 // Media343 - Post (route: post-detail)
@@ -23,8 +22,7 @@ const INITIAL_POST = {
   handle: "leila.builds",
   time: "14 Dec 2026, 21:12",
   rel: "yesterday",
-  body:
-    "Spent the weekend rewiring the greenhouse sensors. The soil probes report every four minutes now instead of once an hour, and the pump finally shuts itself off. #gardening #arduino",
+  body: "Spent the weekend rewiring the greenhouse sensors. The soil probes report every four minutes now instead of once an hour, and the pump finally shuts itself off. #gardening #arduino",
   image: { name: "greenhouse-wiring.jpg", size: "1.4 MB" },
   likes: 142,
   reposts: 18,
@@ -38,8 +36,7 @@ const INITIAL_COMMENTS = [
     handle: "mvinter",
     time: "2h ago",
     mine: false,
-    body:
-      "The four-minute cadence is the part that matters. I ran mine hourly for a whole season and never once caught the morning dry-out.",
+    body: "The four-minute cadence is the part that matters. I ran mine hourly for a whole season and never once caught the morning dry-out.",
     replies: [
       {
         id: "c1r1",
@@ -58,8 +55,7 @@ const INITIAL_COMMENTS = [
     handle: "priya.n",
     time: "3h ago",
     mine: false,
-    body:
-      "Which probes did you settle on? The capacitive ones I bought drifted badly after a month in wet soil.",
+    body: "Which probes did you settle on? The capacitive ones I bought drifted badly after a month in wet soil.",
     replies: [
       {
         id: "c2r1",
@@ -78,8 +74,7 @@ const INITIAL_COMMENTS = [
     handle: "jonasw",
     time: "5h ago",
     mine: false,
-    body:
-      "Does the pump cutoff run off the board itself or a separate relay? Asking before I cook another Uno.",
+    body: "Does the pump cutoff run off the board itself or a separate relay? Asking before I cook another Uno.",
     replies: [],
   },
   {
@@ -128,13 +123,16 @@ function PostText({ text, size }) {
             type="button"
             onClick={() => navigate("home")}
             className="rounded-[4px] font-medium underline underline-offset-2 transition-opacity duration-150 hover:opacity-70"
-            style={{ color: brand.primaryColor, transitionTimingFunction: "cubic-bezier(0.4,0,0.2,1)" }}
+            style={{
+              color: brand.primaryColor,
+              transitionTimingFunction: "cubic-bezier(0.4,0,0.2,1)",
+            }}
           >
             {p}
           </button>
         ) : (
           <React.Fragment key={i}>{p}</React.Fragment>
-        )
+        ),
       )}
     </p>
   );
@@ -181,17 +179,19 @@ export default function Screen() {
   const addComment = (e) => {
     e.preventDefault();
     if (!draft.trim() || over) return;
-    setComments([
-      {
-        id: "n" + Date.now(),
-        name: CURRENT_USER.name,
-        handle: CURRENT_USER.handle,
-        time: "just now",
-        mine: true,
-        body: draft.trim(),
-        replies: [],
-      },
-    ].concat(comments));
+    setComments(
+      [
+        {
+          id: "n" + Date.now(),
+          name: CURRENT_USER.name,
+          handle: CURRENT_USER.handle,
+          time: "just now",
+          mine: true,
+          body: draft.trim(),
+          replies: [],
+        },
+      ].concat(comments),
+    );
     setDraft("");
     setNotice("Your reply is in the thread. Leila gets a notification.");
   };
@@ -213,8 +213,8 @@ export default function Screen() {
                 replies: [],
               }),
             }
-          : c
-      )
+          : c,
+      ),
     );
     setReplyDraft("");
     setReplyTo(null);
@@ -225,7 +225,7 @@ export default function Screen() {
     setComments(
       comments
         .filter((c) => c.id !== id)
-        .map((c) => ({ ...c, replies: c.replies.filter((r) => r.id !== id) }))
+        .map((c) => ({ ...c, replies: c.replies.filter((r) => r.id !== id) })),
     );
     setConfirmComment(null);
     setNotice("Reply deleted. It is gone from the thread for everyone.");
@@ -237,7 +237,8 @@ export default function Screen() {
     border: "1px solid " + (active ? brand.primaryColor : line),
     backgroundColor: active ? brand.primaryColor : "transparent",
     color: active ? brand.backgroundColor : brand.accentColor,
-    transition: "background-color 150ms cubic-bezier(0.4,0,0.2,1), border-color 150ms cubic-bezier(0.4,0,0.2,1)",
+    transition:
+      "background-color 150ms cubic-bezier(0.4,0,0.2,1), border-color 150ms cubic-bezier(0.4,0,0.2,1)",
   });
 
   const quiet = {
@@ -249,7 +250,11 @@ export default function Screen() {
   };
 
   const renderComment = (c, nested) => (
-    <li key={c.id} className="m343-in pt-[16px]" style={{ borderTop: nested ? "none" : "1px solid " + line }}>
+    <li
+      key={c.id}
+      className="m343-in pt-[16px]"
+      style={{ borderTop: nested ? "none" : "1px solid " + line }}
+    >
       <div className="flex gap-[12px]">
         <Avatar name={c.name} className="h-[36px] w-[36px] shrink-0" />
         <div className="min-w-0 flex-1">
@@ -262,8 +267,12 @@ export default function Screen() {
             >
               {c.name}
             </button>
-            <span className="text-[12px]" style={{ color: brand.neutralColor }}>@{c.handle}</span>
-            <span className="text-[12px] tabular-nums" style={{ color: brand.neutralColor }}>{c.time}</span>
+            <span className="text-[12px]" style={{ color: brand.neutralColor }}>
+              @{c.handle}
+            </span>
+            <span className="text-[12px] tabular-nums" style={{ color: brand.neutralColor }}>
+              {c.time}
+            </span>
             {c.mine ? (
               <span
                 className="rounded-full px-[8px] py-[2px] text-[12px]"
@@ -310,10 +319,23 @@ export default function Screen() {
                 Delete your reply? It leaves the thread for everyone who can see this post.
               </p>
               <div className="mt-[12px] flex gap-[8px]">
-                <Button size="sm" onClick={() => removeComment(c.id)} style={{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, borderRadius: 999 }}>
+                <Button
+                  size="sm"
+                  onClick={() => removeComment(c.id)}
+                  style={{
+                    backgroundColor: brand.primaryColor,
+                    color: brand.backgroundColor,
+                    borderRadius: 999,
+                  }}
+                >
                   Delete reply
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => setConfirmComment(null)} style={{ borderRadius: 999 }}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setConfirmComment(null)}
+                  style={{ borderRadius: 999 }}
+                >
                   Keep it
                 </Button>
               </div>
@@ -328,7 +350,11 @@ export default function Screen() {
                 addReply(c.id);
               }}
             >
-              <Label htmlFor={"reply-" + c.id} className="text-[12px]" style={{ color: brand.neutralColor }}>
+              <Label
+                htmlFor={"reply-" + c.id}
+                className="text-[12px]"
+                style={{ color: brand.neutralColor }}
+              >
                 Reply to @{c.handle}
               </Label>
               <Textarea
@@ -341,8 +367,12 @@ export default function Screen() {
                 style={{ borderRadius: 8, borderColor: replyOver ? brand.primaryColor : line }}
               />
               {replyOver ? (
-                <p className="mt-[4px] flex items-center gap-[4px] text-[12px] font-medium" style={{ color: brand.primaryColor }}>
-                  <AlertCircle size={12} aria-hidden="true" /> {replyDraft.length - MAX} characters over the limit. Trim it to post.
+                <p
+                  className="mt-[4px] flex items-center gap-[4px] text-[12px] font-medium"
+                  style={{ color: brand.primaryColor }}
+                >
+                  <AlertCircle size={12} aria-hidden="true" /> {replyDraft.length - MAX} characters
+                  over the limit. Trim it to post.
                 </p>
               ) : null}
               <div className="mt-[8px] flex items-center gap-[8px]">
@@ -359,10 +389,18 @@ export default function Screen() {
                 >
                   Post reply
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => setReplyTo(null)} style={{ borderRadius: 999 }}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setReplyTo(null)}
+                  style={{ borderRadius: 999 }}
+                >
                   Cancel
                 </Button>
-                <span className="ml-auto text-[12px] tabular-nums" style={{ color: brand.neutralColor }}>
+                <span
+                  className="ml-auto text-[12px] tabular-nums"
+                  style={{ color: brand.neutralColor }}
+                >
                   {MAX - replyDraft.length}
                 </span>
               </div>
@@ -370,7 +408,10 @@ export default function Screen() {
           ) : null}
 
           {c.replies.length ? (
-            <ul className="mt-[16px] space-y-[16px] pl-[16px]" style={{ borderLeft: "1px solid " + line }}>
+            <ul
+              className="mt-[16px] space-y-[16px] pl-[16px]"
+              style={{ borderLeft: "1px solid " + line }}
+            >
               {c.replies.map((r) => renderComment(r, true))}
             </ul>
           ) : null}
@@ -407,11 +448,15 @@ export default function Screen() {
       </button>
 
       <header className="mb-[20px]">
-        <h1 className="text-[30px] font-semibold leading-[1.2]" style={{ fontFamily: brand.fontHeading, color: brand.accentColor }}>
+        <h1
+          className="text-[30px] font-semibold leading-[1.2]"
+          style={{ fontFamily: brand.fontHeading, color: brand.accentColor }}
+        >
           Post
         </h1>
         <p className="mt-[4px] text-[14px]" style={{ color: brand.neutralColor }}>
-          <span className="tabular-nums">{total}</span> replies, newest first. Posted by {post.name}.
+          <span className="tabular-nums">{total}</span> replies, newest first. Posted by {post.name}
+          .
         </p>
       </header>
 
@@ -421,9 +466,20 @@ export default function Screen() {
             className="m343-in mb-[16px] flex items-start gap-[8px] rounded-[8px] px-[12px] py-[10px]"
             style={{ border: "1px solid " + line, backgroundColor: soft }}
           >
-            <CheckCircle size={16} aria-hidden="true" style={{ color: brand.primaryColor, marginTop: 2 }} />
-            <p className="flex-1 text-[14px]" style={{ color: brand.accentColor }}>{notice}</p>
-            <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss this message" className="rounded-full p-[4px]">
+            <CheckCircle
+              size={16}
+              aria-hidden="true"
+              style={{ color: brand.primaryColor, marginTop: 2 }}
+            />
+            <p className="flex-1 text-[14px]" style={{ color: brand.accentColor }}>
+              {notice}
+            </p>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              aria-label="Dismiss this message"
+              className="rounded-full p-[4px]"
+            >
               <X size={14} aria-hidden="true" style={{ color: brand.neutralColor }} />
             </button>
           </div>
@@ -434,25 +490,51 @@ export default function Screen() {
         <div aria-busy="true" className="space-y-[16px]">
           <div className="rounded-[8px] p-[20px]" style={{ border: "1px solid " + line }}>
             <div className="flex gap-[12px]">
-              <div className="h-[40px] w-[40px] animate-pulse rounded-full" style={{ backgroundColor: soft }} />
+              <div
+                className="h-[40px] w-[40px] animate-pulse rounded-full"
+                style={{ backgroundColor: soft }}
+              />
               <div className="flex-1 space-y-[8px]">
-                <div className="h-[12px] w-1/3 animate-pulse rounded-full" style={{ backgroundColor: soft }} />
-                <div className="h-[12px] w-full animate-pulse rounded-full" style={{ backgroundColor: soft }} />
-                <div className="h-[12px] w-4/5 animate-pulse rounded-full" style={{ backgroundColor: soft }} />
+                <div
+                  className="h-[12px] w-1/3 animate-pulse rounded-full"
+                  style={{ backgroundColor: soft }}
+                />
+                <div
+                  className="h-[12px] w-full animate-pulse rounded-full"
+                  style={{ backgroundColor: soft }}
+                />
+                <div
+                  className="h-[12px] w-4/5 animate-pulse rounded-full"
+                  style={{ backgroundColor: soft }}
+                />
               </div>
             </div>
           </div>
-          <p className="text-[12px]" style={{ color: brand.neutralColor }}>Loading the conversation.</p>
+          <p className="text-[12px]" style={{ color: brand.neutralColor }}>
+            Loading the conversation.
+          </p>
         </div>
       ) : view === "error" ? (
         <div className="rounded-[8px] p-[20px]" style={{ border: "1px solid " + line }}>
-          <h2 className="flex items-center gap-[8px] text-[16px] font-semibold" style={{ color: brand.accentColor }}>
+          <h2
+            className="flex items-center gap-[8px] text-[16px] font-semibold"
+            style={{ color: brand.accentColor }}
+          >
             <AlertCircle size={16} aria-hidden="true" /> The thread stopped loading
           </h2>
           <p className="mt-[8px] text-[14px]" style={{ color: brand.neutralColor }}>
-            The connection dropped partway through fetching the replies. The post itself is fine. Anything you typed is still in the box below.
+            The connection dropped partway through fetching the replies. The post itself is fine.
+            Anything you typed is still in the box below.
           </p>
-          <Button className="mt-[16px]" onClick={() => setView("ready")} style={{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, borderRadius: 999 }}>
+          <Button
+            className="mt-[16px]"
+            onClick={() => setView("ready")}
+            style={{
+              backgroundColor: brand.primaryColor,
+              color: brand.backgroundColor,
+              borderRadius: 999,
+            }}
+          >
             Load the thread again
           </Button>
         </div>
@@ -460,28 +542,71 @@ export default function Screen() {
         <Empty
           title="Post deleted"
           description="It is off your profile, out of every feed and out of search, along with its 142 likes and 18 reposts. The replies went with it."
-          action={<Button onClick={() => navigate("home")} style={{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, borderRadius: 999 }}>Back to home</Button>}
+          action={
+            <Button
+              onClick={() => navigate("home")}
+              style={{
+                backgroundColor: brand.primaryColor,
+                color: brand.backgroundColor,
+                borderRadius: 999,
+              }}
+            >
+              Back to home
+            </Button>
+          }
         />
       ) : (
         <>
-          <article className="rounded-[8px] p-[20px]" style={{ border: "1px solid " + line }} aria-label={"Post by " + post.name}>
+          <article
+            className="rounded-[8px] p-[20px]"
+            style={{ border: "1px solid " + line }}
+            aria-label={"Post by " + post.name}
+          >
             <div className="flex items-start gap-[12px]">
               <Avatar name={post.name} className="h-[44px] w-[44px] shrink-0" />
               <div className="min-w-0 flex-1">
-                <button type="button" onClick={() => navigate("profile")} className="block rounded-[4px] text-[16px] font-semibold hover:underline" style={{ color: brand.accentColor }}>
+                <button
+                  type="button"
+                  onClick={() => navigate("profile")}
+                  className="block rounded-[4px] text-[16px] font-semibold hover:underline"
+                  style={{ color: brand.accentColor }}
+                >
                   {post.name}
                 </button>
                 <p className="text-[12px] tabular-nums" style={{ color: brand.neutralColor }}>
                   @{post.handle} <span className="px-[4px]">·</span> {post.time}
-                  {post.edited ? <span className="ml-[8px] rounded-full px-[8px] py-[2px]" style={{ border: "1px solid " + line }}>Edited</span> : null}
+                  {post.edited ? (
+                    <span
+                      className="ml-[8px] rounded-full px-[8px] py-[2px]"
+                      style={{ border: "1px solid " + line }}
+                    >
+                      Edited
+                    </span>
+                  ) : null}
                 </p>
               </div>
               {asAuthor ? (
                 <div className="flex shrink-0 gap-[8px]">
-                  <Button size="sm" variant="secondary" onClick={() => { setPanel(panel === "edit" ? null : "edit"); setConfirmPost(false); }} style={{ borderRadius: 999 }}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setPanel(panel === "edit" ? null : "edit");
+                      setConfirmPost(false);
+                    }}
+                    style={{ borderRadius: 999 }}
+                  >
                     <Edit size={14} aria-hidden="true" /> Edit
                   </Button>
-                  <Button size="sm" variant="secondary" onClick={() => { setConfirmPost(true); setPanel(null); }} style={{ borderRadius: 999 }}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setConfirmPost(true);
+                      setPanel(null);
+                    }}
+                    style={{ borderRadius: 999 }}
+                  >
                     <Trash size={14} aria-hidden="true" /> Delete
                   </Button>
                 </div>
@@ -489,14 +614,26 @@ export default function Screen() {
             </div>
 
             {panel === "edit" ? (
-              <div className="m343-in mt-[16px] rounded-[8px] p-[16px]" style={{ border: "1px solid " + line, backgroundColor: soft }}>
-                <h2 className="text-[16px] font-semibold" style={{ color: brand.accentColor }}>Edit your post</h2>
+              <div
+                className="m343-in mt-[16px] rounded-[8px] p-[16px]"
+                style={{ border: "1px solid " + line, backgroundColor: soft }}
+              >
+                <h2 className="text-[16px] font-semibold" style={{ color: brand.accentColor }}>
+                  Edit your post
+                </h2>
                 <p className="mb-[12px] mt-[4px] text-[12px]" style={{ color: brand.neutralColor }}>
-                  Same limits as posting: {MAX} characters, one image. Everywhere it appears it will be marked as edited.
+                  Same limits as posting: {MAX} characters, one image. Everywhere it appears it will
+                  be marked as edited.
                 </p>
                 <DataForm
                   fields={[
-                    { key: "body", label: "Post text", type: "textarea", required: true, placeholder: "What are you working on?" },
+                    {
+                      key: "body",
+                      label: "Post text",
+                      type: "textarea",
+                      required: true,
+                      placeholder: "What are you working on?",
+                    },
                     {
                       key: "image",
                       label: "Attached image",
@@ -511,7 +648,12 @@ export default function Screen() {
                   submitLabel="Save changes"
                   successMessage="Post updated."
                   onSubmit={(v) => {
-                    setPost({ ...post, body: v.body, edited: true, image: v.image === "remove" ? null : post.image });
+                    setPost({
+                      ...post,
+                      body: v.body,
+                      edited: true,
+                      image: v.image === "remove" ? null : post.image,
+                    });
                     setPanel(null);
                     setNotice("Post updated. It shows as edited wherever it appears.");
                   }}
@@ -522,10 +664,17 @@ export default function Screen() {
             )}
 
             {post.image && panel !== "edit" ? (
-              <div className="mt-[12px] flex items-center gap-[8px] rounded-[8px] px-[12px] py-[10px]" style={{ border: "1px solid " + line }}>
+              <div
+                className="mt-[12px] flex items-center gap-[8px] rounded-[8px] px-[12px] py-[10px]"
+                style={{ border: "1px solid " + line }}
+              >
                 <FileText size={16} aria-hidden="true" style={{ color: brand.neutralColor }} />
-                <span className="text-[14px]" style={{ color: brand.accentColor }}>{post.image.name}</span>
-                <span className="text-[12px] tabular-nums" style={{ color: brand.neutralColor }}>{post.image.size}</span>
+                <span className="text-[14px]" style={{ color: brand.accentColor }}>
+                  {post.image.name}
+                </span>
+                <span className="text-[12px] tabular-nums" style={{ color: brand.neutralColor }}>
+                  {post.image.size}
+                </span>
               </div>
             ) : null}
 
@@ -536,34 +685,61 @@ export default function Screen() {
                 className="m343-in mt-[16px] rounded-[8px] p-[16px]"
                 style={{ border: "1px solid " + brand.primaryColor }}
               >
-                <h2 className="text-[16px] font-semibold" style={{ color: brand.accentColor }}>Delete this post?</h2>
+                <h2 className="text-[16px] font-semibold" style={{ color: brand.accentColor }}>
+                  Delete this post?
+                </h2>
                 <p className="mt-[4px] text-[14px]" style={{ color: brand.neutralColor }}>
-                  It comes off your profile, out of every feed and out of search, along with its {post.likes} likes and {post.reposts} reposts. This cannot be undone.
+                  It comes off your profile, out of every feed and out of search, along with its{" "}
+                  {post.likes} likes and {post.reposts} reposts. This cannot be undone.
                 </p>
                 <div className="mt-[16px] flex gap-[8px]">
                   <Button
                     ref={confirmRef}
-                    onClick={() => { setConfirmPost(false); setView("deleted"); }}
-                    style={{ backgroundColor: brand.primaryColor, color: brand.backgroundColor, borderRadius: 999 }}
+                    onClick={() => {
+                      setConfirmPost(false);
+                      setView("deleted");
+                    }}
+                    style={{
+                      backgroundColor: brand.primaryColor,
+                      color: brand.backgroundColor,
+                      borderRadius: 999,
+                    }}
                   >
                     Delete post
                   </Button>
-                  <Button variant="secondary" onClick={() => setConfirmPost(false)} style={{ borderRadius: 999 }}>Keep post</Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setConfirmPost(false)}
+                    style={{ borderRadius: 999 }}
+                  >
+                    Keep post
+                  </Button>
                 </div>
               </div>
             ) : null}
 
-            <p className="mt-[16px] flex flex-wrap gap-x-[16px] text-[12px] tabular-nums" style={{ color: brand.neutralColor }}>
+            <p
+              className="mt-[16px] flex flex-wrap gap-x-[16px] text-[12px] tabular-nums"
+              style={{ color: brand.neutralColor }}
+            >
               <span>{post.likes + (liked ? 1 : 0)} likes</span>
               <span>{post.reposts + (reposted ? 1 : 0)} reposts</span>
               <span>{total} replies</span>
             </p>
 
-            <div className="mt-[12px] flex flex-wrap gap-[8px] pt-[12px]" style={{ borderTop: "1px solid " + line }}>
+            <div
+              className="mt-[12px] flex flex-wrap gap-[8px] pt-[12px]"
+              style={{ borderTop: "1px solid " + line }}
+            >
               <button
                 type="button"
                 aria-pressed={liked}
-                onClick={() => { setLiked(!liked); setNotice(liked ? "Like removed." : "Liked. Leila will see it in her notifications."); }}
+                onClick={() => {
+                  setLiked(!liked);
+                  setNotice(
+                    liked ? "Like removed." : "Liked. Leila will see it in her notifications.",
+                  );
+                }}
                 className="flex items-center gap-[8px] px-[16px] text-[14px] font-medium hover:bg-[color:var(--m343-soft)]"
                 style={pill(liked)}
               >
@@ -573,11 +749,22 @@ export default function Screen() {
               <button
                 type="button"
                 aria-pressed={reposted}
-                onClick={() => { setReposted(!reposted); setNotice(reposted ? "Repost undone. It is out of your followers' feeds." : "Reposted to your followers, credited to Leila."); }}
+                onClick={() => {
+                  setReposted(!reposted);
+                  setNotice(
+                    reposted
+                      ? "Repost undone. It is out of your followers' feeds."
+                      : "Reposted to your followers, credited to Leila.",
+                  );
+                }}
                 className="flex items-center gap-[8px] px-[16px] text-[14px] font-medium hover:bg-[color:var(--m343-soft)]"
                 style={pill(reposted)}
               >
-                {reposted ? <Check size={14} aria-hidden="true" /> : <Upload size={14} aria-hidden="true" />}
+                {reposted ? (
+                  <Check size={14} aria-hidden="true" />
+                ) : (
+                  <Upload size={14} aria-hidden="true" />
+                )}
                 {reposted ? "Reposted" : "Repost"}
               </button>
               {!asAuthor ? (
@@ -586,7 +773,9 @@ export default function Screen() {
                   onClick={() => {
                     if (reported) {
                       setPanel(null);
-                      setNotice("You reported this post on 14 Dec. Report MR-2291 is still open, so we did not file a second one.");
+                      setNotice(
+                        "You reported this post on 14 Dec. Report MR-2291 is still open, so we did not file a second one.",
+                      );
                     } else {
                       setPanel(panel === "report" ? null : "report");
                     }
@@ -602,22 +791,40 @@ export default function Screen() {
             </div>
 
             {panel === "report" ? (
-              <div className="m343-in mt-[16px] rounded-[8px] p-[16px]" style={{ border: "1px solid " + line, backgroundColor: soft }}>
-                <h2 className="text-[16px] font-semibold" style={{ color: brand.accentColor }}>Report this post</h2>
+              <div
+                className="m343-in mt-[16px] rounded-[8px] p-[16px]"
+                style={{ border: "1px solid " + line, backgroundColor: soft }}
+              >
+                <h2 className="text-[16px] font-semibold" style={{ color: brand.accentColor }}>
+                  Report this post
+                </h2>
                 <p className="mb-[12px] mt-[4px] text-[12px]" style={{ color: brand.neutralColor }}>
                   A Media343 reviewer reads every report. Leila is not told who reported her.
                 </p>
                 <DataForm
                   fields={[
-                    { key: "reason", label: "Reason", type: "select", required: true, options: REPORT_REASONS },
-                    { key: "details", label: "What should the reviewer know?", type: "textarea", placeholder: "Optional. Anything that helps a person decide." },
+                    {
+                      key: "reason",
+                      label: "Reason",
+                      type: "select",
+                      required: true,
+                      options: REPORT_REASONS,
+                    },
+                    {
+                      key: "details",
+                      label: "What should the reviewer know?",
+                      type: "textarea",
+                      placeholder: "Optional. Anything that helps a person decide.",
+                    },
                   ]}
                   submitLabel="Send report"
                   successMessage="Report sent."
                   onSubmit={() => {
                     setReported(true);
                     setPanel(null);
-                    setNotice("Report sent, reference MR-2291. The moderation team usually answers within a day.");
+                    setNotice(
+                      "Report sent, reference MR-2291. The moderation team usually answers within a day.",
+                    );
                   }}
                 />
               </div>
@@ -629,7 +836,11 @@ export default function Screen() {
               Join the conversation
             </h2>
             <form className="mt-[12px]" onSubmit={addComment}>
-              <Label htmlFor="new-comment" className="text-[12px]" style={{ color: brand.neutralColor }}>
+              <Label
+                htmlFor="new-comment"
+                className="text-[12px]"
+                style={{ color: brand.neutralColor }}
+              >
                 Your reply as @{CURRENT_USER.handle}
               </Label>
               <Textarea
@@ -642,8 +853,12 @@ export default function Screen() {
                 style={{ borderRadius: 8, borderColor: over ? brand.primaryColor : line }}
               />
               {over ? (
-                <p className="mt-[4px] flex items-center gap-[4px] text-[12px] font-medium" style={{ color: brand.primaryColor }}>
-                  <AlertCircle size={12} aria-hidden="true" /> {draft.length - MAX} characters over the {MAX} limit. Shorten it and it will post.
+                <p
+                  className="mt-[4px] flex items-center gap-[4px] text-[12px] font-medium"
+                  style={{ color: brand.primaryColor }}
+                >
+                  <AlertCircle size={12} aria-hidden="true" /> {draft.length - MAX} characters over
+                  the {MAX} limit. Shorten it and it will post.
                 </p>
               ) : null}
               <div className="mt-[12px] flex items-center gap-[12px]">
@@ -668,8 +883,14 @@ export default function Screen() {
           </section>
 
           <section className="mt-[20px]">
-            <h2 className="mb-[16px] text-[16px] font-semibold" style={{ color: brand.accentColor }}>
-              Replies <span className="tabular-nums font-normal" style={{ color: brand.neutralColor }}>({total})</span>
+            <h2
+              className="mb-[16px] text-[16px] font-semibold"
+              style={{ color: brand.accentColor }}
+            >
+              Replies{" "}
+              <span className="tabular-nums font-normal" style={{ color: brand.neutralColor }}>
+                ({total})
+              </span>
             </h2>
             {comments.length === 0 ? (
               <Empty
@@ -684,7 +905,9 @@ export default function Screen() {
       )}
 
       <div className="mt-[32px] pt-[16px]" style={{ borderTop: "1px solid " + line }}>
-        <p className="text-[12px]" style={{ color: brand.neutralColor }}>Prototype states</p>
+        <p className="text-[12px]" style={{ color: brand.neutralColor }}>
+          Prototype states
+        </p>
         <div className="mt-[8px] flex flex-wrap gap-[8px]">
           {[
             { k: "ready", l: "Loaded" },
@@ -710,7 +933,11 @@ export default function Screen() {
           <button
             type="button"
             aria-pressed={asAuthor}
-            onClick={() => { setAsAuthor(!asAuthor); setPanel(null); setConfirmPost(false); }}
+            onClick={() => {
+              setAsAuthor(!asAuthor);
+              setPanel(null);
+              setConfirmPost(false);
+            }}
             className="rounded-full px-[12px] py-[8px] text-[12px] hover:bg-[color:var(--m343-soft)]"
             style={{ border: "1px solid " + line, color: brand.neutralColor }}
           >
