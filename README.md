@@ -29,3 +29,11 @@ pytest            # on PostgreSQL: see TESTING.md
 ruff check .
 ruff format .
 ```
+
+### Sessions (US-004)
+
+`POST /auth/login` returns an opaque session token; send it back as
+`Authorization: Bearer <token>`. `SESSION_IDLE_MINUTES` (see `.env.example`) is how
+long a session may sit idle before it must sign in again (AC-012); `POST /auth/logout`
+ends it immediately, and suspending or banning an account ends its sessions and blocks
+sign-in while the restriction applies.

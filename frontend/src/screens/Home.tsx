@@ -7,6 +7,8 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { DataList } from "@/blocks";
+import { api } from "@/api/client";
+import { clearSessionToken } from "@/lib/api";
 
 const { Button, Input, Textarea, Label, Badge, Avatar, Separator, Tabs, Empty } = UI;
 
@@ -175,6 +177,7 @@ export default function Screen() {
   const [feedState, setFeedState] = React.useState("stale");
   const [tries, setTries] = React.useState(0);
   const [confirmOut, setConfirmOut] = React.useState(false);
+  const [me, setMe] = React.useState(null);
 
   React.useEffect(() => {
     if (feedState !== "loading") return;
@@ -187,6 +190,35 @@ export default function Screen() {
     const id = setTimeout(() => setToast(""), 3400);
     return () => clearTimeout(id);
   }, [toast]);
+
+  // AC-012: a request on behalf of the signed-in user that the server refuses
+  // (idle session expired, or revoked outright) sends them back to sign-in.
+  React.useEffect(() => {
+    let active = true;
+    (async () => {
+      const { data, error, response } = await api.GET("/me");
+      if (!active) return;
+      if (error || !data) {
+        if (!response || response.status === 401) {
+          clearSessionToken();
+          navigate("sign-in");
+        }
+        return;
+      }
+      setMe(data);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
+
+  const signOut = async () => {
+    // AC-011: tell the server first so the token is revoked there too, then
+    // always end the session locally even if that call fails.
+    await api.POST("/auth/logout");
+    clearSessionToken();
+    navigate("sign-in");
+  };
 
   const refresh = () => {
     setTries((n) => n + 1);
@@ -452,7 +484,8 @@ export default function Screen() {
           <p className="mt-1 text-sm" style={{ color: t.muted }}>
             Newest first, from the{" "}
             <span style={{ fontVariantNumeric: "tabular-nums" }}>{follows.length}</span>{" "}
-            {follows.length === 1 ? "account" : "accounts"} you follow. Signed in as @{ME.handle}.
+            {follows.length === 1 ? "account" : "accounts"} you follow. Signed in as{" "}
+            {me ? me.email : "@" + ME.handle}.
           </p>
         </div>
         <Button
@@ -480,7 +513,7 @@ export default function Screen() {
             <Button
               className={ring}
               style={{ backgroundColor: t.fg, color: t.bg, ...ringStyle }}
-              onClick={() => navigate("sign-in")}
+              onClick={signOut}
             >
               Sign out
             </Button>

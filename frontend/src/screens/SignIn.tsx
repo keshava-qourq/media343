@@ -7,6 +7,7 @@ import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 
 const { Check } = Icons;
 
@@ -135,7 +136,7 @@ export default function Screen() {
     </button>
   );
 
-  const submitSignin = (e) => {
+  const submitSignin = async (e) => {
     e.preventDefault();
     const next = {};
     const email = signin.email.trim();
@@ -147,17 +148,21 @@ export default function Screen() {
     setBanner(null);
     if (Object.keys(next).length) return;
     setBusy(true);
-    delay(() => {
-      setBusy(false);
-      if (signin.password.length < 8) {
-        setBanner({
-          title: "That email and password do not match an account.",
-          body: "Check both and try again. We keep what you typed in the email field.",
-        });
-      } else {
-        navigate("home");
-      }
-    }, 700);
+    const { data, error } = await api.POST("/auth/login", {
+      body: { email, password: signin.password },
+    });
+    setBusy(false);
+    if (error || !data) {
+      // AC-010 / NFR-003: a failed sign-in never reveals whether the email or
+      // the password was the one that was wrong.
+      setBanner({
+        title: "That email and password do not match an account.",
+        body: "Check both and try again. We keep what you typed in the email field.",
+      });
+      return;
+    }
+    setSessionToken(data.token);
+    navigate("home");
   };
 
   const rules = [

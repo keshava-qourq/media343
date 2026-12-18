@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import { api } from "@/api/client";
+import { getSessionToken, clearSessionToken } from "@/lib/api";
 import Screen from "./SignIn";
 
 vi.mock("@/api/client", () => ({
@@ -184,5 +185,68 @@ describe("SignIn - registration form", () => {
     });
 
     expect(await screen.findByText("Check your email")).toBeInTheDocument();
+  });
+});
+
+function signinPassword() {
+  return `Aa1${crypto.randomUUID().slice(0, 10)}`;
+}
+
+function signinSubmitButton() {
+  return screen
+    .getAllByRole("button", { name: "Sign in" })
+    .find((btn) => btn.closest("form") !== null) as HTMLButtonElement;
+}
+
+describe("SignIn - sign in form", () => {
+  beforeEach(() => {
+    vi.mocked(api.POST).mockReset();
+    clearSessionToken();
+  });
+
+  it("[AC-009] signs the user in and takes them to the home feed", async () => {
+    const user = userEvent.setup();
+    const password = signinPassword();
+    const token = crypto.randomUUID();
+    vi.mocked(api.POST).mockResolvedValue({
+      data: { token },
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+
+    renderScreen();
+
+    await user.type(screen.getByLabelText("Email"), "member@example.com");
+    await user.type(screen.getByLabelText("Password"), password);
+    await user.click(signinSubmitButton());
+
+    await waitFor(() => {
+      expect(api.POST).toHaveBeenCalledWith("/auth/login", {
+        body: { email: "member@example.com", password },
+      });
+    });
+
+    expect(getSessionToken()).toBe(token);
+  });
+
+  it("[AC-010] refuses a wrong password with a generic message that names neither field", async () => {
+    const user = userEvent.setup();
+    const password = signinPassword();
+    vi.mocked(api.POST).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Incorrect email or password." },
+      response: { status: 401 },
+    } as never);
+
+    renderScreen();
+
+    await user.type(screen.getByLabelText("Email"), "member@example.com");
+    await user.type(screen.getByLabelText("Password"), password);
+    await user.click(signinSubmitButton());
+
+    expect(
+      await screen.findByText("That email and password do not match an account."),
+    ).toBeInTheDocument();
+    expect(getSessionToken()).toBeNull();
   });
 });
