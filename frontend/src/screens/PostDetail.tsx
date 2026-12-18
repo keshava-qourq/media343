@@ -6,7 +6,12 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
-import { DataForm } from "@/blocks";
+import { api } from "@/api/client";
+import {
+  POST_TEXT_LIMIT,
+  POST_IMAGE_MAX_BYTES,
+  POST_IMAGE_ALLOWED_TYPES,
+} from "@/blocks/post-composer";
 
 const { Button, Textarea, Label, Avatar, Empty } = UI;
 
@@ -96,7 +101,12 @@ const REPORT_REASONS = [
   { value: "other", label: "Something else" },
 ];
 
-const MAX = 280;
+const MAX = POST_TEXT_LIMIT;
+
+function formatImageSize(bytes) {
+  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  return Math.max(1, Math.round(bytes / 1024)) + " KB";
+}
 
 const alpha = (hex, a) =>
   "rgba(" +
@@ -144,7 +154,6 @@ export default function Screen() {
   const soft = alpha(brand.accentColor, 0.04);
 
   const [view, setView] = React.useState("ready"); // ready | loading | error | deleted
-  const [asAuthor, setAsAuthor] = React.useState(true);
   const [post, setPost] = React.useState(INITIAL_POST);
   const [comments, setComments] = React.useState(INITIAL_COMMENTS);
   const [liked, setLiked] = React.useState(false);
@@ -159,6 +168,31 @@ export default function Screen() {
   const [replyDraft, setReplyDraft] = React.useState("");
   const confirmRef = React.useRef(null);
 
+  // AC-024: whether the signed-in user may edit this post is decided by the server's
+  // own notion of who is signed in (GET /me), compared against the post's author, not
+  // by anything the page is told to pretend.
+  const [me, setMe] = React.useState(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await api.GET("/me");
+      if (!cancelled && data) setMe(data);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const isAuthor = !!me && !!me.handle && me.handle === post.handle;
+
+  // AC-023: editing within the same limits as creation (text length, image type and size).
+  const [editBody, setEditBody] = React.useState(post.body);
+  const [editImageAction, setEditImageAction] = React.useState("keep"); // keep | remove | replace
+  const [editImageFile, setEditImageFile] = React.useState(null);
+  const [editError, setEditError] = React.useState("");
+  const editFileInputRef = React.useRef(null);
+
   React.useEffect(() => {
     if (confirmPost && confirmRef.current) confirmRef.current.focus();
   }, [confirmPost]);
@@ -166,6 +200,73 @@ export default function Screen() {
   const total = comments.reduce((n, c) => n + 1 + c.replies.length, 0);
   const over = draft.length > MAX;
   const replyOver = replyDraft.length > MAX;
+  const editOver = editBody.length > MAX;
+
+  const openEdit = () => {
+    setEditBody(post.body);
+    setEditImageAction("keep");
+    setEditImageFile(null);
+    setEditError("");
+    if (editFileInputRef.current) editFileInputRef.current.value = "";
+    setPanel("edit");
+    setConfirmPost(false);
+  };
+
+  const handleEditFileChange = (e) => {
+    const file = e.target.files && e.target.files[0] ? e.target.files[0] : null;
+    if (!file) return;
+    if (!POST_IMAGE_ALLOWED_TYPES.includes(file.type)) {
+      setEditError("Images must be a PNG, JPEG, GIF or WEBP file.");
+      if (editFileInputRef.current) editFileInputRef.current.value = "";
+      return;
+    }
+    if (file.size > POST_IMAGE_MAX_BYTES) {
+      setEditError("Image must be 5MB or smaller.");
+      if (editFileInputRef.current) editFileInputRef.current.value = "";
+      return;
+    }
+    setEditError("");
+    setEditImageFile(file);
+  };
+
+  const saveEdit = (e) => {
+    e.preventDefault();
+    const text = editBody.trim();
+    const willHaveImage =
+      editImageAction === "remove"
+        ? false
+        : editImageAction === "replace"
+          ? !!editImageFile
+          : !!post.image;
+    if (!text && !willHaveImage) {
+      setEditError("Write something or attach an image before posting.");
+      return;
+    }
+    if (editBody.length > MAX) {
+      setEditError(
+        "Your post is " +
+          (editBody.length - MAX) +
+          " characters over the " +
+          MAX +
+          " limit. Trim it to post.",
+      );
+      return;
+    }
+    setEditError("");
+    setPost({
+      ...post,
+      body: text,
+      edited: true,
+      image:
+        editImageAction === "remove"
+          ? null
+          : editImageAction === "replace" && editImageFile
+            ? { name: editImageFile.name, size: formatImageSize(editImageFile.size) }
+            : post.image,
+    });
+    setPanel(null);
+    setNotice("Post updated. It shows as edited wherever it appears.");
+  };
 
   const esc = (e) => {
     if (e.key === "Escape") {
@@ -585,14 +686,17 @@ export default function Screen() {
                   ) : null}
                 </p>
               </div>
-              {asAuthor ? (
+              {isAuthor ? (
                 <div className="flex shrink-0 gap-[8px]">
                   <Button
                     size="sm"
                     variant="secondary"
                     onClick={() => {
-                      setPanel(panel === "edit" ? null : "edit");
-                      setConfirmPost(false);
+                      if (panel === "edit") {
+                        setPanel(null);
+                      } else {
+                        openEdit();
+                      }
                     }}
                     style={{ borderRadius: 999 }}
                   >
@@ -625,39 +729,137 @@ export default function Screen() {
                   Same limits as posting: {MAX} characters, one image. Everywhere it appears it will
                   be marked as edited.
                 </p>
-                <DataForm
-                  fields={[
-                    {
-                      key: "body",
-                      label: "Post text",
-                      type: "textarea",
-                      required: true,
-                      placeholder: "What are you working on?",
-                    },
-                    {
-                      key: "image",
-                      label: "Attached image",
-                      type: "select",
-                      options: [
-                        { value: "keep", label: "Keep greenhouse-wiring.jpg" },
-                        { value: "remove", label: "Remove the image" },
-                      ],
-                    },
-                  ]}
-                  defaultValues={{ body: post.body, image: "keep" }}
-                  submitLabel="Save changes"
-                  successMessage="Post updated."
-                  onSubmit={(v) => {
-                    setPost({
-                      ...post,
-                      body: v.body,
-                      edited: true,
-                      image: v.image === "remove" ? null : post.image,
-                    });
-                    setPanel(null);
-                    setNotice("Post updated. It shows as edited wherever it appears.");
-                  }}
-                />
+                <form onSubmit={saveEdit}>
+                  <Label htmlFor="edit-post-body" className="text-[12px]">
+                    Post text
+                  </Label>
+                  <Textarea
+                    id="edit-post-body"
+                    rows={3}
+                    value={editBody}
+                    onChange={(e) => {
+                      setEditBody(e.target.value);
+                      if (editError) setEditError("");
+                    }}
+                    className="mt-[4px] w-full text-[14px]"
+                    style={{ borderRadius: 8, borderColor: editOver ? brand.primaryColor : line }}
+                  />
+                  <p
+                    className="mt-[4px] text-[12px] tabular-nums"
+                    style={{ color: brand.neutralColor }}
+                  >
+                    {MAX - editBody.length} characters left
+                  </p>
+
+                  {post.image && editImageAction !== "replace" ? (
+                    <div
+                      className="mt-[12px] flex flex-wrap items-center gap-[8px] rounded-[8px] px-[12px] py-[10px]"
+                      style={{ border: "1px solid " + line }}
+                    >
+                      <FileText
+                        size={16}
+                        aria-hidden="true"
+                        style={{ color: brand.neutralColor }}
+                      />
+                      <span className="text-[14px]" style={{ color: brand.accentColor }}>
+                        {editImageAction === "remove" ? "Image removed" : post.image.name}
+                      </span>
+                      {editImageAction !== "remove" ? (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setEditImageAction("replace");
+                              setEditError("");
+                            }}
+                            style={{ borderRadius: 999 }}
+                          >
+                            Replace image
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setEditImageAction("remove")}
+                            style={{ borderRadius: 999 }}
+                          >
+                            Remove image
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setEditImageAction("keep")}
+                          style={{ borderRadius: 999 }}
+                        >
+                          Keep image
+                        </Button>
+                      )}
+                    </div>
+                  ) : null}
+
+                  {editImageAction === "replace" ? (
+                    <div className="mt-[12px]">
+                      <label className="sr-only" htmlFor="edit-post-image">
+                        Attach an image
+                      </label>
+                      <input
+                        id="edit-post-image"
+                        ref={editFileInputRef}
+                        type="file"
+                        onChange={handleEditFileChange}
+                      />
+                      {editImageFile ? (
+                        <p className="mt-[4px] text-[12px]" style={{ color: brand.neutralColor }}>
+                          {editImageFile.name}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {editOver || editError ? (
+                    <p
+                      role="alert"
+                      className="mt-[8px] flex items-center gap-[4px] text-[12px] font-medium"
+                      style={{ color: brand.primaryColor }}
+                    >
+                      <AlertCircle size={12} aria-hidden="true" />{" "}
+                      {editError ||
+                        editBody.length -
+                          MAX +
+                          " characters over the " +
+                          MAX +
+                          " limit. Trim it to post."}
+                    </p>
+                  ) : null}
+
+                  <div className="mt-[12px] flex items-center gap-[8px]">
+                    <Button
+                      type="submit"
+                      disabled={editOver}
+                      style={{
+                        backgroundColor: brand.primaryColor,
+                        color: brand.backgroundColor,
+                        borderRadius: 999,
+                        opacity: editOver ? 0.45 : 1,
+                      }}
+                    >
+                      Save changes
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setPanel(null)}
+                      style={{ borderRadius: 999 }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
               </div>
             ) : (
               <PostText text={post.body} />
@@ -767,7 +969,7 @@ export default function Screen() {
                 )}
                 {reposted ? "Reposted" : "Repost"}
               </button>
-              {!asAuthor ? (
+              {!isAuthor ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -930,19 +1132,6 @@ export default function Screen() {
               {s.l}
             </button>
           ))}
-          <button
-            type="button"
-            aria-pressed={asAuthor}
-            onClick={() => {
-              setAsAuthor(!asAuthor);
-              setPanel(null);
-              setConfirmPost(false);
-            }}
-            className="rounded-full px-[12px] py-[8px] text-[12px] hover:bg-[color:var(--m343-soft)]"
-            style={{ border: "1px solid " + line, color: brand.neutralColor }}
-          >
-            {asAuthor ? "Viewing as the author" : "Viewing as a reader"}
-          </button>
         </div>
       </div>
     </div>

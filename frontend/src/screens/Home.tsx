@@ -6,16 +6,15 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
-import { DataList } from "@/blocks";
+import { DataList, PostComposer } from "@/blocks";
 import { api } from "@/api/client";
 import { clearSessionToken } from "@/lib/api";
 
-const { Button, Input, Textarea, Label, Badge, Avatar, Separator, Tabs, Empty } = UI;
+const { Button, Input, Label, Badge, Avatar, Separator, Tabs, Empty } = UI;
 
-const { Search, X, Home, Clock, Upload, ArrowLeft, AlertCircle, CheckCircle } = Icons;
+const { Search, X, Home, Clock, ArrowLeft, AlertCircle, CheckCircle } = Icons;
 
 const ME = { name: "Hannah Vogel", handle: "hvogel" };
-const LIMIT = 280;
 
 const POSTS = [
   {
@@ -168,9 +167,6 @@ export default function Screen() {
   const [tab, setTab] = React.useState("following");
   const [posts, setPosts] = React.useState(POSTS);
   const [follows, setFollows] = React.useState(["tlind", "naomiok", "priyar", "meilin", "danw"]);
-  const [draft, setDraft] = React.useState("");
-  const [img, setImg] = React.useState(null);
-  const [err, setErr] = React.useState("");
   const [toast, setToast] = React.useState("");
   const [query, setQuery] = React.useState("");
   const [tag, setTag] = React.useState(null);
@@ -225,31 +221,16 @@ export default function Screen() {
     setFeedState("loading");
   };
 
-  const publish = (e) => {
-    e.preventDefault();
-    const text = draft.trim();
-    if (!text && !img) {
-      setErr("Write something or attach an image before posting.");
-      return;
-    }
-    if (draft.length > LIMIT) {
-      setErr(
-        "Your post is " +
-          (draft.length - LIMIT) +
-          " characters over the 280 limit. Trim it to post.",
-      );
-      return;
-    }
-    setErr("");
+  const publish = (post) => {
     setPosts([
       {
         id: "n" + Date.now(),
         author: ME.name,
         handle: ME.handle,
         time: "Just now",
-        text: text,
-        image: img ? img.name : null,
-        imageAlt: img ? "Your upload, stored in Media343 media storage." : null,
+        text: post.text,
+        image: post.image ? post.image.url : null,
+        imageAlt: post.image ? "Image attached to this post: " + post.image.name : null,
         likes: 0,
         comments: 0,
         reposts: 0,
@@ -257,8 +238,6 @@ export default function Screen() {
       },
       ...posts,
     ]);
-    setDraft("");
-    setImg(null);
     setTag(null);
     setTab("following");
     setToast("Posted. It is at the top of your feed.");
@@ -307,11 +286,6 @@ export default function Screen() {
       u.bio.toLowerCase().includes(q),
   );
   const suggestions = peopleHits.filter((u) => !follows.includes(u.handle));
-  const left = LIMIT - draft.length;
-
-  const chips = Array.from(
-    new Set((draft.match(/#[A-Za-z0-9_]+/g) || []).map((s) => s.toLowerCase())),
-  );
 
   const Pill = ({ onClick, active, label, aria, pressed }) => (
     <button
@@ -404,13 +378,7 @@ export default function Screen() {
             className="mt-3 overflow-hidden rounded-xl border"
             style={{ borderColor: t.hair }}
           >
-            <div
-              className="flex h-32 items-center justify-center gap-2"
-              style={{ backgroundColor: t.tint, color: t.muted }}
-            >
-              <Upload size={16} aria-hidden="true" />
-              <span className="text-xs">{p.image}</span>
-            </div>
+            <img src={p.image} alt={p.imageAlt || ""} className="h-32 w-full object-cover" />
             <figcaption className="px-4 py-2 text-xs" style={{ color: t.muted }}>
               {p.imageAlt}
             </figcaption>
@@ -544,115 +512,9 @@ export default function Screen() {
         </p>
       ) : null}
 
-      <form
-        onSubmit={publish}
-        className="mt-5 rounded-2xl border p-4"
-        style={{ borderColor: t.fg }}
-      >
-        <h2 className="sr-only">Write a post</h2>
-        <div className="flex gap-3">
-          <Avatar name={ME.name} className="h-10 w-10 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <Label htmlFor="composer" className="text-xs" style={{ color: t.muted }}>
-              Post as @{ME.handle}
-            </Label>
-            <Textarea
-              id="composer"
-              rows={3}
-              value={draft}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                if (err) setErr("");
-              }}
-              placeholder="Kiln notes, a cold swim, anything. Add #hashtags so people can find it."
-              aria-describedby="composer-help composer-count"
-              className={"mt-2 w-full text-sm " + ring}
-              style={{ borderColor: t.hair, ...ringStyle }}
-            />
-            <p id="composer-help" className="mt-2 text-xs" style={{ color: t.muted }}>
-              Text and one image. Video is not supported yet.
-            </p>
-
-            {chips.length ? (
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {chips.map((c) => (
-                  <li
-                    key={c}
-                    className="rounded-full border px-3 py-1 text-xs"
-                    style={{ borderColor: t.hair, color: t.primary }}
-                  >
-                    {c}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            {img ? (
-              <p
-                className="mt-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
-                style={{ borderColor: t.hair }}
-              >
-                <Upload size={14} aria-hidden="true" />
-                {img.name} <span style={{ color: t.muted }}>{img.size}</span>
-                <button
-                  type="button"
-                  aria-label={"Remove " + img.name + " from this post"}
-                  onClick={() => setImg(null)}
-                  className={"rounded-full p-1 " + ring}
-                  style={ringStyle}
-                >
-                  <X size={12} />
-                </button>
-              </p>
-            ) : null}
-
-            {err ? (
-              <p
-                role="alert"
-                className="mt-3 flex items-start gap-2 text-sm font-medium"
-                style={{ color: t.fg }}
-              >
-                <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                {err}
-              </p>
-            ) : null}
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <Button
-                type="button"
-                variant="secondary"
-                className={ring}
-                style={ringStyle}
-                disabled={!!img}
-                onClick={() => setImg({ name: "harbour-frost.jpg", size: "1.2 MB" })}
-              >
-                <Upload size={14} aria-hidden="true" /> Attach image
-              </Button>
-              <div className="flex items-center gap-3">
-                <span
-                  id="composer-count"
-                  aria-live="polite"
-                  className="text-xs"
-                  style={{
-                    fontVariantNumeric: "tabular-nums",
-                    color: left < 0 ? t.fg : t.muted,
-                    fontWeight: left < 20 ? 600 : 400,
-                  }}
-                >
-                  {left < 0 ? Math.abs(left) + " over" : left + " left"}
-                </span>
-                <Button
-                  type="submit"
-                  className={ring}
-                  style={{ backgroundColor: t.fg, color: t.bg, ...ringStyle }}
-                >
-                  Post
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </form>
+      <div className="mt-5">
+        <PostComposer authorName={ME.name} authorHandle={ME.handle} onPublish={publish} />
+      </div>
 
       {tag ? (
         <section className="mt-6" aria-label={"Posts tagged hashtag " + tag}>

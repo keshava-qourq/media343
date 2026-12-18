@@ -108,6 +108,85 @@
             "HTTPBearer": []
           }
         ]
+      },
+      "patch": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Update Me",
+        "operationId": "update_me_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bio must be 280 characters or fewer."
+          },
+          "409": {
+            "description": "That handle is already taken."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/me/avatar": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Upload My Avatar",
+        "operationId": "upload_my_avatar_me_avatar_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_my_avatar_me_avatar_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Avatar must be a PNG, JPEG, GIF or WEBP image."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/health": {
@@ -133,6 +212,20 @@
   },
   "components": {
     "schemas": {
+      "Body_upload_my_avatar_me_avatar_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_my_avatar_me_avatar_post"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -191,6 +284,46 @@
         "title": "LogoutResponse",
         "description": "POST /auth/logout success body: confirms the presented session token is now revoked."
       },
+      "ProfileUpdateRequest": {
+        "properties": {
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "displayName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayname"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          }
+        },
+        "type": "object",
+        "title": "ProfileUpdateRequest",
+        "description": "PATCH /me body (US-006): every field is optional, so a caller may save just one\nof them; an omitted field leaves the current value untouched. The handle is\nvalidated and checked for uniqueness server-side (AC-016); display name and bio are\nchecked against their length limits (AC-015)."
+      },
       "UserRead": {
         "properties": {
           "id": {
@@ -204,6 +337,71 @@
           "role": {
             "type": "string",
             "title": "Role"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "displayName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Displayname"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
+          "avatarStorageKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarstoragekey"
+          },
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
+          "followerCount": {
+            "type": "integer",
+            "title": "Followercount",
+            "default": 0
+          },
+          "followingCount": {
+            "type": "integer",
+            "title": "Followingcount",
+            "default": 0
           }
         },
         "type": "object",
@@ -212,7 +410,8 @@
           "email",
           "role"
         ],
-        "title": "UserRead"
+        "title": "UserRead",
+        "description": "GET /me success body: the caller's own profile (US-006: handle, display name,\nbio and avatar are optional until the owner has saved them)."
       },
       "ValidationError": {
         "properties": {

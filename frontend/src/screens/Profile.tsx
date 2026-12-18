@@ -6,6 +6,7 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
 
 const {
   Button,
@@ -40,9 +41,10 @@ const {
   CheckCircle,
 } = Icons;
 
-// Media343 - Profile. Sample data only; all state is local.
-const TAKEN_HANDLES = ["miranda", "lena", "mod", "media343", "transit"];
-
+// Media343 - Profile. US-006: "me" is real data loaded through GET /me and saved
+// through PUT /me (handle, display name, bio, avatar). The other sample profile below
+// (lenakraus) belongs to a different story (viewing someone else's profile) and has no
+// endpoint yet, so it stays sample data for that side of the switcher only.
 const PEOPLE = {
   lenakraus: {
     key: "lenakraus",
@@ -52,15 +54,6 @@ const PEOPLE = {
     joined: "Joined August 2025",
     followers: 1284,
     following: 312,
-  },
-  me: {
-    key: "me",
-    name: "Miranda Okafor",
-    handle: "mirandaokafor",
-    bio: "Product writer in Bristol. I cut words until the screen reads faster. Sourdough on weekends.",
-    joined: "Joined March 2026",
-    followers: 418,
-    following: 207,
   },
 };
 
@@ -173,16 +166,40 @@ export default function Screen() {
   const [posts, setPosts] = React.useState({ lenakraus: LENA_POSTS, me: MY_POSTS });
   const [editPost, setEditPost] = React.useState(null); // {id, text, error}
   const [removing, setRemoving] = React.useState(null);
-  const [me, setMe] = React.useState(PEOPLE.me);
-  const [form, setForm] = React.useState({
-    handle: PEOPLE.me.handle,
-    name: PEOPLE.me.name,
-    bio: PEOPLE.me.bio,
-  });
+
+  // AC-015 / AC-016 / AC-017: "me" is the signed-in user's own profile, loaded for real
+  // through GET /me rather than sample data.
+  const [me, setMe] = React.useState(null);
+  const [meLoading, setMeLoading] = React.useState(true);
+  const [meError, setMeError] = React.useState("");
+  const [form, setForm] = React.useState({ handle: "", name: "", bio: "" });
   const [errs, setErrs] = React.useState({});
-  const [avatarFile, setAvatarFile] = React.useState("");
+  const [avatarFile, setAvatarFile] = React.useState(null);
+  const [saving, setSaving] = React.useState(false);
   const [saved, setSaved] = React.useState("");
   const menuRef = React.useRef(null);
+  const avatarInputRef = React.useRef(null);
+
+  const loadMe = React.useCallback(async () => {
+    setMeLoading(true);
+    setMeError("");
+    const { data, error } = await api.GET("/me");
+    setMeLoading(false);
+    if (error || !data) {
+      setMeError("We could not load your profile. Try again.");
+      return;
+    }
+    setMe(data);
+    setForm({
+      handle: data.handle || "",
+      name: data.displayName || "",
+      bio: data.bio || "",
+    });
+  }, []);
+
+  React.useEffect(() => {
+    loadMe();
+  }, [loadMe]);
 
   React.useEffect(() => {
     setLoading(true);
@@ -191,7 +208,17 @@ export default function Screen() {
   }, [who]);
 
   const mine = who === "me";
-  const person = mine ? me : PEOPLE.lenakraus;
+  const person = mine
+    ? {
+        name: (me && me.displayName) || "Add a display name",
+        handle: (me && me.handle) || "",
+        bio: (me && me.bio) || "",
+        avatarUrl: me && me.avatarUrl,
+        joined: "",
+        followers: 0,
+        following: 0,
+      }
+    : PEOPLE.lenakraus;
   const list = posts[who];
   const followers = person.followers + (!mine && following ? 1 : 0);
 
@@ -232,15 +259,13 @@ export default function Screen() {
     setEditPost(null);
   };
 
-  const saveProfile = (e) => {
+  const saveProfile = async (e) => {
     e.preventDefault();
     const next = {};
     const h = form.handle.trim().replace(/^@/, "");
     if (!h) next.handle = "Pick a handle. It is how people find you.";
     else if (!/^[A-Za-z0-9_]{3,15}$/.test(h))
       next.handle = "Handles use letters, numbers and underscores, 3 to 15 characters.";
-    else if (TAKEN_HANDLES.includes(h.toLowerCase()))
-      next.handle = "@" + h + " is taken. Try another handle.";
     if (!form.name.trim()) next.name = "Add a display name. It sits above your handle.";
     if (form.bio.length > 160)
       next.bio = "Your bio is " + form.bio.length + " characters. Trim it to 160 or fewer.";
@@ -249,13 +274,39 @@ export default function Screen() {
       setSaved("");
       return;
     }
-    setMe({ ...me, handle: h, name: form.name.trim(), bio: form.bio.trim() });
+    setSaving(true);
+    setSaved("");
+    // AC-015 / AC-016 / AC-017: one save, through the generated client, carries the
+    // handle, display name, bio and (when chosen) the avatar file. The server is the
+    // one that knows whether a handle is already taken, so its answer is what the form
+    // shows back, not anything decided here.
+    const body = new FormData();
+    body.append("handle", h);
+    body.append("displayName", form.name.trim());
+    body.append("bio", form.bio.trim());
+    if (avatarFile) body.append("avatar", avatarFile);
+    const { data, error, response } = await api.PUT("/me", { body });
+    setSaving(false);
+    if (error || !data) {
+      const status = response && response.status;
+      const message =
+        (error && (error.detail || error.message)) ||
+        (status === 409
+          ? "@" + h + " is taken. Try another handle."
+          : status === 422
+            ? "That handle is invalid. Use letters, numbers and underscores, 3 to 15 characters."
+            : "We could not save your profile. Try again.");
+      setErrs({ handle: message });
+      return;
+    }
+    setMe(data);
+    setForm({ handle: data.handle || "", name: data.displayName || "", bio: data.bio || "" });
+    setAvatarFile(null);
     setSaved(
       "@" +
-        h +
-        (avatarFile
-          ? " is updated, and " + avatarFile + " is on its way to Amazon S3."
-          : " is updated. Anyone opening your profile sees it now."),
+        (data.handle || h) +
+        " is updated. Anyone opening your profile sees it now" +
+        (data.avatarUrl ? ", avatar included." : "."),
     );
   };
 
@@ -317,7 +368,11 @@ export default function Screen() {
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 gap-4">
-            <Avatar name={person.name} className="h-16 w-16 shrink-0" />
+            <Avatar
+              name={person.name}
+              src={mine ? person.avatarUrl : undefined}
+              className="h-16 w-16 shrink-0"
+            />
             <div className="min-w-0">
               <h1
                 className="text-[30px] font-semibold leading-tight"
@@ -333,9 +388,9 @@ export default function Screen() {
                   className="rounded-full border px-3 py-1"
                   style={{ borderColor: line, color: fg }}
                 >
-                  @{person.handle}
+                  @{person.handle || "no-handle-yet"}
                 </span>
-                <span>{person.joined}</span>
+                {person.joined ? <span>{person.joined}</span> : null}
               </p>
             </div>
           </div>
@@ -601,148 +656,196 @@ export default function Screen() {
           <h2 id="edit-h" className="sr-only">
             Edit your profile
           </h2>
-          <form
-            onSubmit={saveProfile}
-            className="space-y-5 rounded-[16px] border p-5"
-            style={{ borderColor: line }}
-            noValidate
-          >
-            <div className="space-y-1">
-              <Label htmlFor="f-handle">@handle</Label>
-              <p className="text-xs" style={{ color: muted }}>
-                Letters, numbers and underscores, 3 to 15 characters.
+
+          {meLoading ? (
+            <p
+              role="status"
+              className="rounded-[16px] border p-5 text-sm"
+              style={{ borderColor: line }}
+            >
+              Loading your profile...
+            </p>
+          ) : meError ? (
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border p-5"
+              style={{ borderColor: line }}
+            >
+              <p
+                role="alert"
+                className="flex items-center gap-2 text-sm"
+                style={{ color: primary }}
+              >
+                <AlertCircle size={14} aria-hidden="true" />
+                {meError}
               </p>
-              <Input
-                id="f-handle"
-                value={form.handle}
-                className="max-w-sm"
-                aria-invalid={!!errs.handle}
-                aria-describedby={errs.handle ? "e-handle" : undefined}
-                onChange={(e) => {
-                  setForm({ ...form, handle: e.target.value });
-                  setSaved("");
-                }}
-              />
-              {errs.handle ? (
-                <p
-                  id="e-handle"
-                  role="alert"
-                  className="flex items-center gap-2 text-xs"
-                  style={{ color: primary }}
-                >
-                  <AlertCircle size={12} aria-hidden="true" />
-                  {errs.handle}
-                </p>
-              ) : null}
+              <Button type="button" variant="secondary" className="min-h-[44px]" onClick={loadMe}>
+                Try again
+              </Button>
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="f-name">Display name</Label>
-              <Input
-                id="f-name"
-                value={form.name}
-                className="max-w-sm"
-                aria-invalid={!!errs.name}
-                aria-describedby={errs.name ? "e-name" : undefined}
-                onChange={(e) => {
-                  setForm({ ...form, name: e.target.value });
-                  setSaved("");
-                }}
-              />
-              {errs.name ? (
-                <p
-                  id="e-name"
-                  role="alert"
-                  className="flex items-center gap-2 text-xs"
-                  style={{ color: primary }}
-                >
-                  <AlertCircle size={12} aria-hidden="true" />
-                  {errs.name}
+          ) : (
+            <form
+              onSubmit={saveProfile}
+              className="space-y-5 rounded-[16px] border p-5"
+              style={{ borderColor: line }}
+              noValidate
+            >
+              <div className="space-y-1">
+                <Label htmlFor="f-handle">@handle</Label>
+                <p className="text-xs" style={{ color: muted }}>
+                  Letters, numbers and underscores, 3 to 15 characters.
                 </p>
-              ) : null}
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="f-bio">Bio</Label>
-              <p className="text-xs" style={{ color: muted }}>
-                Up to 160 characters, shown under your name.
-              </p>
-              <Textarea
-                id="f-bio"
-                rows={3}
-                value={form.bio}
-                aria-invalid={!!errs.bio}
-                aria-describedby={errs.bio ? "e-bio" : "c-bio"}
-                onChange={(e) => {
-                  setForm({ ...form, bio: e.target.value });
-                  setSaved("");
-                }}
-              />
-              <p id="c-bio" className="text-xs" style={{ ...num, color: muted }}>
-                {form.bio.length} of 160
-              </p>
-              {errs.bio ? (
-                <p
-                  id="e-bio"
-                  role="alert"
-                  className="flex items-center gap-2 text-xs"
-                  style={{ color: primary }}
-                >
-                  <AlertCircle size={12} aria-hidden="true" />
-                  {errs.bio}
+                <Input
+                  id="f-handle"
+                  value={form.handle}
+                  className="max-w-sm"
+                  aria-invalid={!!errs.handle}
+                  aria-describedby={errs.handle ? "e-handle" : undefined}
+                  onChange={(e) => {
+                    setForm({ ...form, handle: e.target.value });
+                    setSaved("");
+                  }}
+                />
+                {errs.handle ? (
+                  <p
+                    id="e-handle"
+                    role="alert"
+                    className="flex items-center gap-2 text-xs"
+                    style={{ color: primary }}
+                  >
+                    <AlertCircle size={12} aria-hidden="true" />
+                    {errs.handle}
+                  </p>
+                ) : null}
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="f-name">Display name</Label>
+                <Input
+                  id="f-name"
+                  value={form.name}
+                  className="max-w-sm"
+                  aria-invalid={!!errs.name}
+                  aria-describedby={errs.name ? "e-name" : undefined}
+                  onChange={(e) => {
+                    setForm({ ...form, name: e.target.value });
+                    setSaved("");
+                  }}
+                />
+                {errs.name ? (
+                  <p
+                    id="e-name"
+                    role="alert"
+                    className="flex items-center gap-2 text-xs"
+                    style={{ color: primary }}
+                  >
+                    <AlertCircle size={12} aria-hidden="true" />
+                    {errs.name}
+                  </p>
+                ) : null}
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="f-bio">Bio</Label>
+                <p className="text-xs" style={{ color: muted }}>
+                  Up to 160 characters, shown under your name.
                 </p>
-              ) : null}
-            </div>
-            <div className="space-y-1">
-              <span className="block text-sm font-medium">Avatar</span>
+                <Textarea
+                  id="f-bio"
+                  rows={3}
+                  value={form.bio}
+                  aria-invalid={!!errs.bio}
+                  aria-describedby={errs.bio ? "e-bio" : "c-bio"}
+                  onChange={(e) => {
+                    setForm({ ...form, bio: e.target.value });
+                    setSaved("");
+                  }}
+                />
+                <p id="c-bio" className="text-xs" style={{ ...num, color: muted }}>
+                  {form.bio.length} of 160
+                </p>
+                {errs.bio ? (
+                  <p
+                    id="e-bio"
+                    role="alert"
+                    className="flex items-center gap-2 text-xs"
+                    style={{ color: primary }}
+                  >
+                    <AlertCircle size={12} aria-hidden="true" />
+                    {errs.bio}
+                  </p>
+                ) : null}
+              </div>
+              <div className="space-y-1">
+                <span className="block text-sm font-medium">Avatar</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  {/* AC-017: the avatar shown is the URL the server returns, never a
+                    local preview of the chosen file and never the storage key. */}
+                  <Avatar
+                    name={form.name || person.name}
+                    src={person.avatarUrl}
+                    className="h-12 w-12"
+                  />
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    className="sr-only"
+                    aria-label="Avatar file"
+                    onChange={(e) => {
+                      const file = e.target.files && e.target.files[0];
+                      setAvatarFile(file || null);
+                      setSaved("");
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="min-h-[44px]"
+                    onClick={() => avatarInputRef.current && avatarInputRef.current.click()}
+                  >
+                    <Upload size={14} aria-hidden="true" /> Choose a photo
+                  </Button>
+                  <p className="text-xs" style={{ color: muted }}>
+                    {avatarFile
+                      ? avatarFile.name + " is ready. It uploads to Amazon S3 when you save."
+                      : "JPEG or PNG, up to 4 MB."}
+                  </p>
+                </div>
+              </div>
+              <Separator />
               <div className="flex flex-wrap items-center gap-3">
-                <Avatar name={form.name || me.name} className="h-12 w-12" />
+                <Button
+                  type="submit"
+                  disabled={saving}
+                  className="min-h-[44px] px-5"
+                  style={{ backgroundColor: primary, color: brand.backgroundColor }}
+                >
+                  {saving ? "Saving..." : "Save profile"}
+                </Button>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="ghost"
                   className="min-h-[44px]"
                   onClick={() => {
-                    setAvatarFile("miranda-desk-dec.jpg");
+                    setForm({
+                      handle: (me && me.handle) || "",
+                      name: (me && me.displayName) || "",
+                      bio: (me && me.bio) || "",
+                    });
+                    setErrs({});
+                    setAvatarFile(null);
                     setSaved("");
                   }}
                 >
-                  <Upload size={14} aria-hidden="true" /> Choose a photo
+                  Undo changes
                 </Button>
-                <p className="text-xs" style={{ color: muted }}>
-                  {avatarFile
-                    ? avatarFile + " is ready. It uploads to Amazon S3 when you save."
-                    : "JPEG or PNG, up to 4 MB."}
-                </p>
+                {saved ? (
+                  <span role="status" className="flex items-center gap-2 text-sm">
+                    <CheckCircle size={14} aria-hidden="true" />
+                    {saved}
+                  </span>
+                ) : null}
               </div>
-            </div>
-            <Separator />
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                type="submit"
-                className="min-h-[44px] px-5"
-                style={{ backgroundColor: primary, color: brand.backgroundColor }}
-              >
-                Save profile
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-[44px]"
-                onClick={() => {
-                  setForm({ handle: me.handle, name: me.name, bio: me.bio });
-                  setErrs({});
-                  setAvatarFile("");
-                  setSaved("");
-                }}
-              >
-                Undo changes
-              </Button>
-              {saved ? (
-                <span role="status" className="flex items-center gap-2 text-sm">
-                  <CheckCircle size={14} aria-hidden="true" />
-                  {saved}
-                </span>
-              ) : null}
-            </div>
-          </form>
+            </form>
+          )}
         </section>
       ) : null}
 

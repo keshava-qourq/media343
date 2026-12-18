@@ -59,7 +59,22 @@ def current_user(credentials: _Credentials, db: Annotated[Session, Depends(get_d
 
 
 def _profile(user: User) -> UserRead:
-    return UserRead(id=str(user.id), email=user.email, role=user.role)
+    # US-006 / US-007: handle/display_name/bio/avatar_*/follower_count/following_count
+    # are read defensively (getattr with a default) so this route's response model
+    # tolerates being called against a row from before these columns existed, e.g. in a
+    # test that builds a bare User directly.
+    return UserRead(
+        id=str(user.id),
+        email=user.email,
+        role=user.role,
+        handle=getattr(user, "handle", None),
+        display_name=getattr(user, "display_name", None),
+        bio=getattr(user, "bio", None),
+        avatar_storage_key=getattr(user, "avatar_storage_key", None),
+        avatar_url=getattr(user, "avatar_url", None),
+        follower_count=getattr(user, "follower_count", None) or 0,
+        following_count=getattr(user, "following_count", None) or 0,
+    )
 
 
 @router.post(

@@ -8,4 +8,5 @@ export { DataTable } from "./data-table";
 export { AuthForm } from "./auth-form";
 export { DataForm } from "./data-form";
 export { DataList } from "./data-list";
+export { PostComposer } from "./post-composer";
 export { setSlotTheme } from "./theme";
