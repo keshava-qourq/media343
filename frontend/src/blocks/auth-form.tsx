@@ -12,8 +12,18 @@ import { z } from "zod";
 import { slotClass } from "./theme";
 
 export type AuthFormSlot =
-  | "root" | "title" | "form" | "field" | "label" | "input" | "error" | "submit" | "sso" | "ssoButton"
-  | "link" | "notice";
+  | "root"
+  | "title"
+  | "form"
+  | "field"
+  | "label"
+  | "input"
+  | "error"
+  | "submit"
+  | "sso"
+  | "ssoButton"
+  | "link"
+  | "notice";
 
 export type AuthMode = "signin" | "register" | "reset" | "code";
 
@@ -48,19 +58,32 @@ const SCHEMAS: Record<AuthMode, z.ZodTypeAny> = {
   code: z.object({ code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code.") }),
 };
 
-const TITLES: Record<AuthMode | "done", string> = {
+const TITLES: Record<AuthMode | "done" | "registered", string> = {
   signin: "Sign in",
   register: "Create your account",
   reset: "Reset your password",
   code: "Enter your code",
   done: "You are in",
+  registered: "Check your email",
 };
-const SUBMIT: Record<AuthMode, string> = { signin: "Sign in", register: "Create account", reset: "Send link", code: "Verify" };
+const SUBMIT: Record<AuthMode, string> = {
+  signin: "Sign in",
+  register: "Create account",
+  reset: "Send link",
+  code: "Verify",
+};
 
-export function AuthForm({ providers = [], requireMfa = true, allowRegister = true, onSubmit, onDone, classNames }: AuthFormProps) {
+export function AuthForm({
+  providers = [],
+  requireMfa = true,
+  allowRegister = true,
+  onSubmit,
+  onDone,
+  classNames,
+}: AuthFormProps) {
   const cls = (slot: AuthFormSlot) => slotClass("AuthForm", slot, classNames);
   const uid = React.useId();
-  const [mode, setMode] = React.useState<AuthMode | "done">("signin");
+  const [mode, setMode] = React.useState<AuthMode | "done" | "registered">("signin");
   const [notice, setNotice] = React.useState("");
   const form = useForm<AuthValues>({
     // The schema follows the mode; react-hook-form reads the newest resolver on each submit.
@@ -70,7 +93,7 @@ export function AuthForm({ providers = [], requireMfa = true, allowRegister = tr
   const errors: FieldErrors<AuthValues> = form.formState.errors;
   const busy = form.formState.isSubmitting;
 
-  const go = (next: AuthMode | "done", message = "") => {
+  const go = (next: AuthMode | "done" | "registered", message = "") => {
     form.clearErrors();
     setNotice(message);
     setMode(next);
@@ -78,23 +101,47 @@ export function AuthForm({ providers = [], requireMfa = true, allowRegister = tr
   };
 
   const submit = form.handleSubmit(async (values) => {
-    if (mode === "done") return;
+    if (mode === "done" || mode === "registered") return;
     await onSubmit?.(mode, values);
     if (mode === "signin" && requireMfa) go("code", "We sent a code to " + values.email + ".");
     else if (mode === "reset") go("signin", "We sent a link to your email.");
+    else if (mode === "register")
+      go(
+        "registered",
+        "We sent a verification link to " +
+          values.email +
+          ". Open it to verify your account before you sign in.",
+      );
     else go("done");
   });
 
-  const field = (key: keyof AuthValues, label: string, input: React.InputHTMLAttributes<HTMLInputElement>) => {
+  const field = (
+    key: keyof AuthValues,
+    label: string,
+    input: React.InputHTMLAttributes<HTMLInputElement>,
+  ) => {
     const id = `${uid}-${key}`;
     const error = errors[key]?.message;
     const reg: UseFormRegisterReturn = form.register(key);
     return (
       <div data-slot="field" className={cls("field")}>
-        <label htmlFor={id} data-slot="label" className={cls("label")}>{label}</label>
-        <input id={id} data-slot="input" className={cls("input")} aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${id}-error` : undefined} {...input} {...reg} />
-        {error ? <p id={`${id}-error`} role="alert" data-slot="error" className={cls("error")}>{error}</p> : null}
+        <label htmlFor={id} data-slot="label" className={cls("label")}>
+          {label}
+        </label>
+        <input
+          id={id}
+          data-slot="input"
+          className={cls("input")}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
+          {...input}
+          {...reg}
+        />
+        {error ? (
+          <p id={`${id}-error`} role="alert" data-slot="error" className={cls("error")}>
+            {error}
+          </p>
+        ) : null}
       </div>
     );
   };
@@ -102,36 +149,79 @@ export function AuthForm({ providers = [], requireMfa = true, allowRegister = tr
   const consentError = errors.consent?.message;
   return (
     <div data-slot="root" className={cls("root")}>
-      <h2 data-slot="title" className={cls("title")}>{TITLES[mode]}</h2>
-      {notice ? <p role="status" data-slot="notice" className={cls("notice")}>{notice}</p> : null}
+      <h2 data-slot="title" className={cls("title")}>
+        {TITLES[mode]}
+      </h2>
+      {notice ? (
+        <p role="status" data-slot="notice" className={cls("notice")}>
+          {notice}
+        </p>
+      ) : null}
       {mode === "done" ? (
-        <p role="status" data-slot="notice" className={cls("notice")}>Signed in as {form.getValues("email") || "your account"}.</p>
-      ) : (
+        <p role="status" data-slot="notice" className={cls("notice")}>
+          Signed in as {form.getValues("email") || "your account"}.
+        </p>
+      ) : mode === "registered" ? null : (
         <form data-slot="form" className={cls("form")} onSubmit={submit} noValidate>
           {mode === "register" ? field("name", "Full name", { autoComplete: "name" }) : null}
-          {mode !== "code" ? field("email", "Email", { type: "email", autoComplete: "email" }) : null}
-          {mode === "signin" || mode === "register"
-            ? field("password", "Password", { type: "password", autoComplete: mode === "register" ? "new-password" : "current-password" })
+          {mode !== "code"
+            ? field("email", "Email", { type: "email", autoComplete: "email" })
             : null}
-          {mode === "code" ? field("code", "6-digit code", { inputMode: "numeric", maxLength: 6, autoComplete: "one-time-code" }) : null}
+          {mode === "signin" || mode === "register"
+            ? field("password", "Password", {
+                type: "password",
+                autoComplete: mode === "register" ? "new-password" : "current-password",
+              })
+            : null}
+          {mode === "code"
+            ? field("code", "6-digit code", {
+                inputMode: "numeric",
+                maxLength: 6,
+                autoComplete: "one-time-code",
+              })
+            : null}
           {mode === "register" ? (
             <div data-slot="field" className={cls("field")}>
               <label htmlFor={`${uid}-consent`} data-slot="label" className={cls("label")}>
-                <input id={`${uid}-consent`} type="checkbox" aria-invalid={Boolean(consentError)}
-                  aria-describedby={consentError ? `${uid}-consent-error` : undefined} {...form.register("consent")} />{" "}
+                <input
+                  id={`${uid}-consent`}
+                  type="checkbox"
+                  aria-invalid={Boolean(consentError)}
+                  aria-describedby={consentError ? `${uid}-consent-error` : undefined}
+                  {...form.register("consent")}
+                />{" "}
                 I accept the terms and the privacy notice.
               </label>
-              {consentError ? <p id={`${uid}-consent-error`} role="alert" data-slot="error" className={cls("error")}>{consentError}</p> : null}
+              {consentError ? (
+                <p
+                  id={`${uid}-consent-error`}
+                  role="alert"
+                  data-slot="error"
+                  className={cls("error")}
+                >
+                  {consentError}
+                </p>
+              ) : null}
             </div>
           ) : null}
-          <button type="submit" data-slot="submit" className={cls("submit")} disabled={busy}>{busy ? "Please wait..." : SUBMIT[mode]}</button>
+          <button type="submit" data-slot="submit" className={cls("submit")} disabled={busy}>
+            {busy ? "Please wait..." : SUBMIT[mode]}
+          </button>
         </form>
       )}
       {mode === "signin" && providers.length > 0 ? (
         <div data-slot="sso" className={cls("sso")}>
           {providers.map((p) => (
-            <button key={p} type="button" data-slot="ssoButton" className={cls("ssoButton")}
-              onClick={async () => { await onSubmit?.("sso", {}); go("done"); }}>
+            <button
+              key={p}
+              type="button"
+              data-slot="ssoButton"
+              className={cls("ssoButton")}
+              onClick={async () => {
+                await onSubmit?.("sso", {});
+                go("done");
+              }}
+            >
               Continue with {p}
             </button>
           ))}
@@ -139,11 +229,29 @@ export function AuthForm({ providers = [], requireMfa = true, allowRegister = tr
       ) : null}
       {mode === "signin" ? (
         <>
-          <button type="button" data-slot="link" className={cls("link")} onClick={() => go("reset")}>Forgot password?</button>
-          {allowRegister ? <button type="button" data-slot="link" className={cls("link")} onClick={() => go("register")}>Create account</button> : null}
+          <button
+            type="button"
+            data-slot="link"
+            className={cls("link")}
+            onClick={() => go("reset")}
+          >
+            Forgot password?
+          </button>
+          {allowRegister ? (
+            <button
+              type="button"
+              data-slot="link"
+              className={cls("link")}
+              onClick={() => go("register")}
+            >
+              Create account
+            </button>
+          ) : null}
         </>
       ) : mode !== "done" ? (
-        <button type="button" data-slot="link" className={cls("link")} onClick={() => go("signin")}>Back to sign in</button>
+        <button type="button" data-slot="link" className={cls("link")} onClick={() => go("signin")}>
+          Back to sign in
+        </button>
       ) : null}
     </div>
   );

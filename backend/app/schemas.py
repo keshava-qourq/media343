@@ -30,3 +30,22 @@ class UserRead(ApiModel):
     id: str
     email: str
     role: str
+
+
+class LoginRequest(ApiModel):
+    """POST /auth/login body: the credentials the user typed."""
+
+    email: str
+    password: str
+
+
+class LoginResponse(ApiModel):
+    """POST /auth/login success body: the opaque session token to send back as a bearer token."""
+
+    token: str
+
+
+class LogoutResponse(ApiModel):
+    """POST /auth/logout success body: confirms the presented session token is now revoked."""
+
+    revoked: bool = True

@@ -6,17 +6,12 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Check } = Icons;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-const TAKEN_EMAILS = [
-  "rhea.kallio@proton.me",
-  "sam.oduya@gmail.com",
-  "mila.toverinen@fastmail.com",
-];
 
 const FACTS = [
   {
@@ -70,15 +65,10 @@ export default function Screen() {
     transition: "border-color 150ms " + EASE,
   });
 
-  const focusRing =
-    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
+  const focusRing = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
 
   const FieldError = ({ id, text }) => (
-    <p
-      id={id}
-      className="flex items-start gap-2 text-xs"
-      style={{ color: brand.accentColor }}
-    >
+    <p id={id} className="flex items-start gap-2 text-xs" style={{ color: brand.accentColor }}>
       <Icons.AlertCircle className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
       <span>{text}</span>
     </p>
@@ -146,7 +136,7 @@ export default function Screen() {
     </button>
   );
 
-  const submitSignin = (e) => {
+  const submitSignin = async (e) => {
     e.preventDefault();
     const next = {};
     const email = signin.email.trim();
@@ -157,18 +147,27 @@ export default function Screen() {
     setErrors(next);
     setBanner(null);
     if (Object.keys(next).length) return;
+    const password = signin.password;
+    // AC-013 / AC-014 / NFR-001: the password never needs to live in component
+    // state past the moment it is sent, so it is cleared from the form right
+    // away rather than kept around (and never written to storage or a log).
+    setSignin({ email: signin.email, password: "" });
     setBusy(true);
-    delay(() => {
-      setBusy(false);
-      if (signin.password.length < 8) {
-        setBanner({
-          title: "That email and password do not match an account.",
-          body: "Check both and try again. We keep what you typed in the email field.",
-        });
-      } else {
-        navigate("home");
-      }
-    }, 700);
+    const { data, error } = await api.POST("/auth/login", {
+      body: { email, password },
+    });
+    setBusy(false);
+    if (error || !data) {
+      // AC-010 / NFR-003: a failed sign-in never reveals whether the email or
+      // the password was the one that was wrong.
+      setBanner({
+        title: "That email and password do not match an account.",
+        body: "Check both and try again. We keep what you typed in the email field.",
+      });
+      return;
+    }
+    setSessionToken(data.token);
+    navigate("home");
   };
 
   const rules = [
@@ -177,30 +176,48 @@ export default function Screen() {
     { label: "Includes a letter", ok: /[a-zA-Z]/.test(reg.password) },
   ];
 
-  const submitRegister = (e) => {
+  const submitRegister = async (e) => {
     e.preventDefault();
     const next = {};
     const email = reg.email.trim();
     if (!email) next.email = "We need an email address to send your verification link.";
     else if (!EMAIL_RE.test(email))
       next.email = "That is not a full email address. Check for a typo.";
-    else if (TAKEN_EMAILS.includes(email.toLowerCase()))
-      next.email = "That email is already in use on Media343.";
     if (!reg.password) next.password = "Choose a password.";
     else if (rules.some((r) => !r.ok))
       next.password = "Your password still misses one of the rules below.";
-    if (!reg.age)
-      next.age = "Confirm you are 13 or older. Media343 is for people 13 and up.";
+    if (!reg.age) next.age = "Confirm you are 13 or older. Media343 is for people 13 and up.";
     setErrors(next);
     setBanner(null);
     if (Object.keys(next).length) return;
+    const password = reg.password;
+    // AC-013 / AC-014 / NFR-001: same as sign in, the plaintext password is not
+    // kept in state once it has been handed to the request.
+    setReg({ ...reg, password: "" });
     setBusy(true);
-    delay(() => {
-      setBusy(false);
-      setSentTo(email);
-      setResentAt("");
-      setView("verify");
-    }, 800);
+    const { data, error, response } = await api.POST("/auth/register", {
+      body: { email, password, ageConfirmed: reg.age },
+    });
+    setBusy(false);
+    if (error) {
+      if (response && response.status === 409) {
+        setErrors({ email: "That email is already in use on Media343." });
+      } else if (response && response.status === 422) {
+        const detail =
+          (error && error.detail && error.detail[0] && error.detail[0].msg) ||
+          "Check your email and password and try again.";
+        setErrors({ password: detail });
+      } else {
+        setBanner({
+          title: "We could not create your account.",
+          body: "Something went wrong on our side. Try again in a moment.",
+        });
+      }
+      return;
+    }
+    setSentTo((data && data.email) || email);
+    setResentAt("");
+    setView("verify");
   };
 
   const submitExpired = (e) => {
@@ -392,9 +409,7 @@ export default function Screen() {
                         className={"h-11 w-full text-sm " + focusRing}
                         style={fieldStyle(errors.email)}
                       />
-                      {errors.email && (
-                        <FieldError id="signin-email-error" text={errors.email} />
-                      )}
+                      {errors.email && <FieldError id="signin-email-error" text={errors.email} />}
                     </div>
 
                     <div className="space-y-1">
@@ -404,13 +419,9 @@ export default function Screen() {
                         type="password"
                         autoComplete="current-password"
                         value={signin.password}
-                        onChange={(e) =>
-                          setSignin({ ...signin, password: e.target.value })
-                        }
+                        onChange={(e) => setSignin({ ...signin, password: e.target.value })}
                         aria-invalid={!!errors.password}
-                        aria-describedby={
-                          errors.password ? "signin-password-error" : undefined
-                        }
+                        aria-describedby={errors.password ? "signin-password-error" : undefined}
                         className={"h-11 w-full text-sm " + focusRing}
                         style={fieldStyle(errors.password)}
                       />
@@ -506,10 +517,7 @@ export default function Screen() {
                       </ul>
                     </div>
 
-                    <div
-                      className="space-y-2 border-t pt-4"
-                      style={{ borderColor: hairline }}
-                    >
+                    <div className="space-y-2 border-t pt-4" style={{ borderColor: hairline }}>
                       <div className="flex items-start gap-3">
                         <UI.Checkbox
                           id="reg-age"
@@ -530,8 +538,8 @@ export default function Screen() {
                             I am 13 years old or older
                           </UI.Label>
                           <p id="reg-age-help" className="text-xs" style={{ color: muted }}>
-                            Media343 has a minimum age of 13. We do not open accounts for
-                            anyone younger.
+                            Media343 has a minimum age of 13. We do not open accounts for anyone
+                            younger.
                           </p>
                         </div>
                       </div>
@@ -552,13 +560,12 @@ export default function Screen() {
                       />
                       <div className="space-y-2">
                         <p className="text-sm">
-                          Your account is created and waiting on one thing. We sent a
-                          verification link to{" "}
-                          <span className="font-medium">{sentTo}</span>.
+                          Your account is created and waiting on one thing. We sent a verification
+                          link to <span className="font-medium">{sentTo}</span>.
                         </p>
                         <p className="text-xs" style={{ color: muted }}>
-                          The link is good for 24 hours and works once. Until you open it,
-                          you cannot sign in or post.
+                          The link is good for 24 hours and works once. Until you open it, you
+                          cannot sign in or post.
                         </p>
                       </div>
                     </div>
@@ -567,8 +574,7 @@ export default function Screen() {
                       className="border-t pt-4 text-xs"
                       style={{ borderColor: hairline, color: muted }}
                     >
-                      Nothing in your inbox after a minute or two? Look in spam, then send it
-                      again.
+                      Nothing in your inbox after a minute or two? Look in spam, then send it again.
                     </div>
 
                     <div className="space-y-3">
@@ -578,7 +584,7 @@ export default function Screen() {
                             new Date().toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",
-                            })
+                            }),
                           )
                         }
                       >
@@ -613,8 +619,8 @@ export default function Screen() {
                     <div className="flex items-start gap-3">
                       <Icons.AlertCircle className="mt-px h-5 w-5 shrink-0" aria-hidden="true" />
                       <p className="text-sm">
-                        That verification link has expired or was already used. Give us the
-                        address you registered with and we will send a fresh one.
+                        That verification link has expired or was already used. Give us the address
+                        you registered with and we will send a fresh one.
                       </p>
                     </div>
 
@@ -653,8 +659,8 @@ export default function Screen() {
             </UI.Card>
 
             <p className="mt-5 text-xs leading-relaxed" style={{ color: muted }}>
-              Passwords are kept only as a salted hash. Nobody at Media343 can read yours,
-              and support cannot look it up.
+              Passwords are kept only as a salted hash. Nobody at Media343 can read yours, and
+              support cannot look it up.
             </p>
           </div>
         </div>

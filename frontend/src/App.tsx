@@ -1,6 +1,7 @@
 import { NavLink, Navigate, Outlet, Route, Routes } from "react-router-dom";
 
 import SignIn from "@/screens/SignIn";
+import VerifyEmail from "@/screens/VerifyEmail";
 import Home from "@/screens/Home";
 import PostDetail from "@/screens/PostDetail";
 import Profile from "@/screens/Profile";
@@ -60,6 +61,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignIn />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route element={<Shell />}>
         <Route path="/home" element={<Home />} />
         <Route path="/post-detail" element={<PostDetail />} />
