@@ -70,8 +70,19 @@ def ensure_user(
     "suspended"). Without it, `verified` chooses between the normal active state and
     US-003's unverified one, matching what the registration flow (US-001) and the
     verification link (US-003) would have left behind.
+
+    An explicit `status` passed for an email that already exists is applied to that
+    existing account (the way an operator's suspension or reinstatement would change
+    it, AC-011/NFR-002), rather than being silently ignored: the account already found
+    still gets its state updated even though it is not re-created. Calls that never pass
+    `status` (seeding, most of the test kit) keep working exactly as before: an existing
+    account is left untouched.
     """
-    if find_user(session, email) is not None:
+    existing = find_user(session, email)
+    if existing is not None:
+        if status is not None and existing.status != status:
+            existing.status = status
+            session.flush()
         return False
     resolved_status = status
     if resolved_status is None:

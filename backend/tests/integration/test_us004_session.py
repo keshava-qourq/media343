@@ -18,10 +18,10 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.auth import USER_ROLE, ensure_user
+from app.auth import USER_ROLE, ensure_user, find_user
+from app.models import UserSession
 
 
 def _email(local: str) -> str:
@@ -40,19 +40,18 @@ def _suspend_account(db_session: Session, email: str, pw: str) -> None:
     db_session.flush()
 
 
-def _age_session_past_expiry(db_session: Session, tok: str, idle_minutes: int = 31) -> None:
+def _age_session_past_expiry(db_session: Session, email: str, idle_minutes: int = 31) -> None:
     """Push the session's last-activity time past the configured idle expiry (30 min).
 
-    No endpoint exposes the sessions table, so this updates it directly. The table and
-    column names are a best guess (`sessions`, `token`, `last_seen_at`): if the Backend
-    Developer's schema differs, this raises at test run time and the mismatch is
-    reported through `risk`.
+    No endpoint exposes the sessions table, so this updates it directly through the
+    `UserSession` model (app/models.py), the way the kit's own unit tests
+    (tests/unit/test_auth.py) do: only `token_hash` is stored, never the plain token, so
+    the row is found by the signed-in user instead.
     """
-    stale = datetime.now(UTC) - timedelta(minutes=idle_minutes)
-    db_session.execute(
-        text("UPDATE sessions SET last_seen_at = :stale WHERE token = :tok"),
-        {"stale": stale, "tok": tok},
-    )
+    user = find_user(db_session, email)
+    assert user is not None
+    row = db_session.query(UserSession).filter(UserSession.user_id == user.id).one()
+    row.last_seen_at = datetime.now(UTC) - timedelta(minutes=idle_minutes)
     db_session.flush()
 
 
@@ -152,7 +151,7 @@ def test_tc011_expired_idle_session_is_rejected(client: TestClient, db_session: 
     login_response = client.post("/auth/login", json={"email": email, "password": pw})
     tok = login_response.json()["token"]
 
-    _age_session_past_expiry(db_session, tok, idle_minutes=31)
+    _age_session_past_expiry(db_session, email, idle_minutes=31)
 
     me_response = client.get("/auth/me", headers={"Authorization": f"Bearer {tok}"})
 
