@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -33,6 +33,33 @@ class User(Base):
     bio: Mapped[str | None] = mapped_column(String(280), nullable=True)
     avatar_storage_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    # US-007 / AC-018: a public profile view needs these counts. Nothing in the approved
+    # API spec follows or unfollows anyone yet, so these only hold whatever a future
+    # story (or, until then, a direct seed/test fixture) sets on the row; GET /me reports
+    # them as they stand, defaulting to 0 for a brand-new account.
+    follower_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    following_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+
+
+class Block(Base):
+    """One user hiding another from themselves, and themselves from the other (US-007).
+
+    AC-019 / NFR-006: a block is directional to record (who acted), but its effect is
+    symmetric -- neither party sees the other anywhere in the app -- which is why
+    `is_blocked_between` (app.services) checks both directions rather than just one.
+    """
+
+    __tablename__ = "blocks"
+    __table_args__ = (UniqueConstraint("blocker_id", "blocked_id", name="uq_blocks_pair"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, nullable=False)
+    blocker_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=False, index=True
+    )
+    blocked_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class UserSession(Base):

@@ -184,6 +184,16 @@ export interface components {
             avatarStorageKey?: string | null;
             /** Avatarurl */
             avatarUrl?: string | null;
+            /**
+             * Followercount
+             * @default 0
+             */
+            followerCount: number;
+            /**
+             * Followingcount
+             * @default 0
+             */
+            followingCount: number;
         };
         /** ValidationError */
         ValidationError: {

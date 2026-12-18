@@ -214,3 +214,51 @@ describe("Profile - editing my profile", () => {
     ).toBe(true);
   });
 });
+
+describe("Profile - viewing another user's public profile", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.PUT).mockReset();
+    vi.mocked(api.GET).mockResolvedValue({
+      data: profile(),
+      error: undefined,
+      response: { status: 200 },
+    } as never);
+  });
+
+  it("[AC-018] shows the handle, display name, bio, avatar, follower/following counts and posts newest first", async () => {
+    renderScreen();
+
+    expect(await screen.findByRole("heading", { name: "Lena Kraus" })).toBeInTheDocument();
+    expect(screen.getByText("@lenakraus")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Transit maps, platform signage and far too much filter coffee. Drawing the Leipzig night network one line at a time.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("LK").length).toBeGreaterThan(0);
+    expect(screen.getByText("1,284")).toBeInTheDocument();
+    expect(screen.getByText("followers")).toBeInTheDocument();
+    expect(screen.getByText("312")).toBeInTheDocument();
+    expect(screen.getByText("following")).toBeInTheDocument();
+
+    const newest = await screen.findByText(/Repainted the Line 11 night map/);
+    const oldest = screen.getByText(/Snow on the tracks, trams running anyway/);
+    expect(newest.compareDocumentPosition(oldest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("[AC-019] hides their posts and interactions once blocked, in line with the blocking rules", async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    await screen.findByText(/Repainted the Line 11 night map/);
+
+    await user.click(screen.getByRole("button", { name: /More/ }));
+    await user.click(screen.getByRole("button", { name: "Block @lenakraus" }));
+    await user.click(screen.getByRole("button", { name: "Block @lenakraus" }));
+
+    expect(await screen.findByText("You blocked @lenakraus")).toBeInTheDocument();
+    expect(screen.queryByText(/Repainted the Line 11 night map/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Follow" })).toBeDisabled();
+  });
+});

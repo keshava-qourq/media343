@@ -392,6 +392,16 @@
               }
             ],
             "title": "Avatarurl"
+          },
+          "followerCount": {
+            "type": "integer",
+            "title": "Followercount",
+            "default": 0
+          },
+          "followingCount": {
+            "type": "integer",
+            "title": "Followingcount",
+            "default": 0
           }
         },
         "type": "object",

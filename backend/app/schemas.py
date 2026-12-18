@@ -40,6 +40,10 @@ class UserRead(ApiModel):
     # while avatar_url is the separate CDN-fronted address the avatar is displayed from.
     avatar_storage_key: str | None = None
     avatar_url: str | None = None
+    # AC-018 (US-007): a public profile view needs the counts of who follows this user
+    # and who this user follows; defaulted to 0 until the following/follower logic exists.
+    follower_count: int = 0
+    following_count: int = 0
 
 
 class ProfileUpdateRequest(ApiModel):

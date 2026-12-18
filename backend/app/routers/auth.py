@@ -59,9 +59,10 @@ def current_user(credentials: _Credentials, db: Annotated[Session, Depends(get_d
 
 
 def _profile(user: User) -> UserRead:
-    # US-006: handle/display_name/bio/avatar_* are not yet columns on User; they are
-    # read defensively so this route's response model can already declare them for the
-    # frontend and test kit ahead of the profile-save work that adds the columns.
+    # US-006 / US-007: handle/display_name/bio/avatar_*/follower_count/following_count
+    # are read defensively (getattr with a default) so this route's response model
+    # tolerates being called against a row from before these columns existed, e.g. in a
+    # test that builds a bare User directly.
     return UserRead(
         id=str(user.id),
         email=user.email,
@@ -71,6 +72,8 @@ def _profile(user: User) -> UserRead:
         bio=getattr(user, "bio", None),
         avatar_storage_key=getattr(user, "avatar_storage_key", None),
         avatar_url=getattr(user, "avatar_url", None),
+        follower_count=getattr(user, "follower_count", None) or 0,
+        following_count=getattr(user, "following_count", None) or 0,
     )
 
 
